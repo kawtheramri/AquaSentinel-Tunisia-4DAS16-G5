@@ -3,7 +3,8 @@ setlocal
 title AquaSentinel - Lancement global
 REM ============================================================
 REM  A placer dans le dossier Backend (a cote de serveur-eureka, etc.)
-REM  Ordre : eureka (instance unique) -> 7 services -> passerelle (config ignore)
+REM  Ordre : eureka (2 peers) -> 7 services -> passerelle
+REM  Utilise le Maven Wrapper (mvnw.cmd) : Maven n'a pas besoin d'etre installe
 REM ============================================================
 
 set "ROOT=%~dp0"
@@ -14,8 +15,7 @@ set "EUREKA_PEERS=1"
 set "MAX_WAIT=120"
 
 echo.
-echo === Verification de Java et Maven ===
-where mvn >nul 2>nul || (echo [ERREUR] Maven introuvable dans le PATH. & pause & exit /b 1)
+echo === Verification de Java ===
 where java >nul 2>nul || (echo [ERREUR] Java introuvable dans le PATH. & pause & exit /b 1)
 
 echo.
@@ -23,7 +23,7 @@ echo === 1/3 Eureka Server ===
 if "%EUREKA_PEERS%"=="1" goto eureka_peers
 
 echo Mode : instance unique sur le port %EUREKA_PORT%
-start "AquaSentinel-serveur-eureka" /D "%ROOT%serveur-eureka" cmd /k "set SERVER_PORT=%EUREKA_PORT%&& set EUREKA_CLIENT_REGISTER_WITH_EUREKA=false&& set EUREKA_CLIENT_FETCH_REGISTRY=false&& mvn spring-boot:run"
+start "AquaSentinel-serveur-eureka" /D "%ROOT%serveur-eureka" cmd /k "set SERVER_PORT=%EUREKA_PORT%&& set EUREKA_CLIENT_REGISTER_WITH_EUREKA=false&& set EUREKA_CLIENT_FETCH_REGISTRY=false&& mvnw.cmd spring-boot:run"
 goto eureka_wait
 
 :eureka_peers
@@ -68,14 +68,18 @@ if not exist "%ROOT%%~1\pom.xml" (
     echo [ATTENTION] %~1 : pom.xml introuvable, module ignore.
     exit /b 0
 )
+if not exist "%ROOT%%~1\mvnw.cmd" (
+    echo [ATTENTION] %~1 : mvnw.cmd introuvable, module ignore.
+    exit /b 0
+)
 echo Demarrage de %~1 ...
-start "AquaSentinel-%~1" /D "%ROOT%%~1" cmd /k "mvn spring-boot:run"
+start "AquaSentinel-%~1" /D "%ROOT%%~1" cmd /k "mvnw.cmd spring-boot:run"
 exit /b 0
 
 REM ---------- Lance un module avec un profil Spring ----------
 :launchprofile
 echo Demarrage de %~1 (profil %~2) ...
-start "AquaSentinel-%~1-%~2" /D "%ROOT%%~1" cmd /k "mvn spring-boot:run -Dspring-boot.run.profiles=%~2"
+start "AquaSentinel-%~1-%~2" /D "%ROOT%%~1" cmd /k "mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=%~2"
 exit /b 0
 
 REM ---------- Attend qu'un port local soit ouvert ----------
