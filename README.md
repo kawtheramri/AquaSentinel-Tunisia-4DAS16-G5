@@ -30,11 +30,12 @@ Encadrant : **Mr Ghassen Hamouda**
 3. [Architecture](#3-architecture)
 4. [Microservices](#4-microservices)
 5. [Service Discovery – Eureka](#5-service-discovery--eureka)
-6. [Lancement du projet](#6-lancement-du-projet)
-7. [Tests des API](#7-tests-des-api)
-8. [Structure du dépôt](#8-structure-du-dépôt)
-9. [Organisation du travail](#9-organisation-du-travail)
-10. [Avancement](#10-avancement)
+6. [API Gateway](#6-api-gateway)
+7. [Lancement du projet](#7-lancement-du-projet)
+8. [Tests des API](#8-tests-des-api)
+9. [Structure du dépôt](#9-structure-du-dépôt)
+10. [Organisation du travail](#10-organisation-du-travail)
+11. [Avancement](#11-avancement)
 
 ---
 
@@ -87,9 +88,10 @@ Pour la démonstration, les relevés de consommation sont produits par un simula
 - **Une base de données par microservice** : aucune clé étrangère entre services ; les liens passent par des identifiants logiques (`buildingId`, `userId`…).
 - **Découverte de services** avec Eureka : chaque service s'enregistre sous son nom, pas sous une adresse fixe.
 - **Haute disponibilité** : deux serveurs Eureka répliqués et deux instances pour les trois services les plus sollicités.
+- **Point d'entrée unique** : tous les appels passent par l'API Gateway, qui route vers les services via Eureka.
 - **Polyglot persistence** : MySQL, PostgreSQL et MongoDB selon le besoin de chaque service.
 
-**Évolutions prévues** : API Gateway (Spring Cloud Gateway), Config Server, sécurité Keycloak (JWT), communication asynchrone avec RabbitMQ, conteneurisation Docker Compose.
+**Évolutions prévues** : Config Server, sécurité Keycloak (JWT), communication asynchrone avec RabbitMQ, conteneurisation Docker Compose.
 
 ---
 
@@ -98,11 +100,12 @@ Pour la démonstration, les relevés de consommation sont produits par un simula
 | Microservice | Responsabilité | Technologie | Base | Port(s) |
 |---|---|---|---|:--:|
 | **Building Service** (commun) | Bâtiments, compteurs, gestionnaires, consommation de référence | Spring Boot + **GraphQL** | MySQL | 8081, 8091 |
+| **API Gateway** | Point d'entrée unique, routage, Swagger unifié, load balancing, Circuit Breaker | Spring Cloud Gateway | – | 8080 |
 | User Service | Comptes, rôles, disponibilité des techniciens | Spring Boot REST | MySQL | 8082 |
 | Water Consumption Service | Relevés, corrections, synthèses de consommation | Spring Boot REST | PostgreSQL | 8083, 8093 |
 | Leak Detection Service | Détection des fuites, niveau de risque, perte estimée, vérification | Spring Boot REST | MongoDB | 8084, 8094 |
 | Maintenance Service | Demandes d'intervention, affectation, historique des statuts | Spring Boot REST | MySQL | 8085 |
-| Spare Parts Service | Stock, réservation et sortie des pièces | Spring Boot REST | MySQL | 8086 |
+| Spare Parts Service | Stock, réservation et sortie des pièces | Spring Boot REST | MySQL | 8086, 8096 |
 | Billing Service | Factures par tranches et économies réalisées | Spring Boot REST | MySQL | 8087 |
 
 **Service commun et technologie différente** : Building Service expose son API en **GraphQL** (endpoint unique `POST /graphql`). Le client choisit exactement les champs dont il a besoin, contrairement aux autres services qui exposent des API REST.
@@ -117,8 +120,8 @@ Pour la démonstration, les relevés de consommation sont produits par un simula
 |---|---|
 | Serveurs Eureka | 2 serveurs répliqués : **8761** (profil `peer1`) et **8762** (profil `peer2`) |
 | Réplication | Chaque serveur s'enregistre auprès de l'autre ; les deux affichent le même registre |
-| Clients | Tous les microservices déclarent les deux serveurs dans `defaultZone` |
-| Instances multiples | **Building** (8081, 8091), **Water Consumption** (8083, 8093) et **Leak Detection** (8084, 8094) |
+| Clients | Tous les microservices et la Gateway déclarent les deux serveurs dans `defaultZone` |
+| Instances multiples | **Building** (8081, 8091), **Water Consumption** (8083, 8093), **Leak Detection** (8084, 8094) et **Spare Parts** (8086, 8096) |
 | Identifiant d'instance | `${spring.application.name}:${server.port}` pour distinguer les instances |
 
 Configuration côté client (identique dans chaque microservice) :
@@ -138,7 +141,101 @@ eureka.instance.instance-id=${spring.application.name}:${server.port}
 
 ---
 
-## 6. Lancement du projet
+
+### Configuration
+
+| Élément | Détail |
+|---|---|
+| Serveurs Eureka | 2 serveurs répliqués : **8761** (profil `peer1`) et **8762** (profil `peer2`) |
+| Réplication | Chaque serveur s'enregistre auprès de l'autre ; les deux affichent le même registre |
+| Clients | Tous les microservices déclarent les deux serveurs dans `defaultZone` |
+| Instances multiples | **Building** (8081, 8091), **Water Consumption** (8083, 8093), **Leak Detection** (8084, 8094) et **Spare Parts** (8086, 8096) |
+| Identifiant d'instance | `${spring.application.name}:${server.port}` pour distinguer les instances |
+
+Configuration côté client (identique dans chaque microservice) :
+
+```properties
+eureka.client.service-url.defaultZone=http://localhost:8761/eureka,http://localhost:8762/eureka
+eureka.instance.instance-id=${spring.application.name}:${server.port}
+```
+
+### Dashboard – serveur 8761
+
+![Eureka 8761](Documentation/Captures/eureka-8761.png)
+
+### Dashboard – serveur 8762
+
+![Eureka 8762](Documentation/Captures/eureka-8762.png)
+
+---
+
+## 6. API Gateway
+
+La passerelle (`Backend/passerelle-api`) est un service Spring Cloud Gateway enregistré dans Eureka sous le nom `passerelle-api`. C'est le **seul point d'accès** de l'application : le client n'appelle plus les ports des microservices, uniquement celui de la Gateway.
+
+> Sur certains postes, le port 8080 est déjà occupé (Oracle, Tomcat…). La Gateway se lance alors avec `--server.port=8090`.
+
+### Routage
+
+Chaque route utilise `lb://<nom-du-service>` : la Gateway récupère les instances dans Eureka et répartit la charge.
+
+| Route | Chemins | Service cible |
+|---|---|---|
+| BATIMENTS | `/graphql/**` | service-batiments |
+| UTILISATEURS | `/api/users/**`, `/api/roles/**` | service-utilisateurs |
+| CONSOMMATION | `/api/measurements/**`, `/api/summaries/**` | service-consommation |
+| DETECTION-FUITES | `/api/leaks/**`, `/api/rules/**` | service-detection-fuites |
+| INTERVENTIONS | `/api/maintenance-requests/**` | service-interventions |
+| PIECES-RECHANGE | `/api/parts/**`, `/api/categories/**`, `/api/reservations/**`, `/api/suppliers/**` | service-pieces-rechange |
+| FACTURATION | `/api/invoices/**`, `/api/tariff-plans/**` | service-facturation |
+
+![Eureka 8761](Documentation/Captures/S6/eureka-ports-8761.png)
+
+### Documentation centralisée
+
+- **Swagger unifié** : `http://localhost:8080/swagger-ui.html` regroupe les six services REST dans une seule interface. Les définitions OpenAPI sont récupérées via les routes `/docs/<service>/v3/api-docs` (filtre `StripPrefix=2`).
+- **Building (GraphQL)** : documenté avec GraphiQL, accessible via la Gateway sur `/graphiql?path=/graphql`.
+
+![Swagger unifié](Documentation/Captures/S6/swagger-unifie.png)
+
+### Load balancing
+
+Les algorithmes sont déclarés dans `GatewayApplication` avec `@LoadBalancerClients`. Les autres services gardent le Round Robin par défaut.
+
+| Service | Algorithme | Instances | Résultat sur 20 appels de `/ping` |
+|---|---|---|---|
+| Leak Detection | **Random** (`RandomLoadBalancer`) | 8084, 8094 | 12 / 8, ordre irrégulier |
+| Spare Parts | **Weighted** (Smooth Weighted Round Robin, classe `WeightedLoadBalancer`) | 8086 (poids 3), 8096 (poids 1) | 15 / 5, soit le rapport 3:1 |
+
+Le poids est lu dans la metadata Eureka de chaque instance :
+
+```bash
+--eureka.instance.metadata-map.weight=3
+```
+
+| Random | Weighted |
+|---|---|
+| ![Random](Documentation/Captures/S6/lb-random.png) | ![Weighted](Documentation/Captures/S6/lb-weighted.png) |
+
+### Circuit Breaker
+
+Dépendance `spring-cloud-starter-circuitbreaker-reactor-resilience4j`. Chaque route métier porte un filtre `CircuitBreaker` avec un `fallbackUri` vers `/fallback/<service>` (classe `FallbackController`).
+
+```properties
+spring.cloud.gateway.server.webflux.routes[1].filters[0].name=CircuitBreaker
+spring.cloud.gateway.server.webflux.routes[1].filters[0].args.name=utilisateursCB
+spring.cloud.gateway.server.webflux.routes[1].filters[0].args.fallbackUri=forward:/fallback/utilisateurs
+```
+
+Test : avec le service User démarré, `GET /api/users` répond **200**. Une fois le service arrêté, la Gateway répond **503** avec un message de repli, et le circuit passe à l'état **OPEN** (`/actuator/health`).
+
+| Service démarré | Service arrêté |
+|---|---|
+| ![CB up](Documentation/Captures/S6/cb-1-service-up.png) | ![CB fallback](Documentation/Captures/S6/cb-2-fallback.png) |
+
+---
+
+## 7. Lancement du projet
 
 ### Prérequis
 
@@ -160,45 +257,63 @@ cd Backend/serveur-eureka
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=peer2     # dans un second terminal
 ```
 
-**2. Microservices** (un terminal par service)
+**2. API Gateway**
+
+```bash
+cd Backend/passerelle-api
+./mvnw spring-boot:run
+```
+
+Sous Windows, `Backend/start-all.bat` lance l'ensemble des services.
+
+**3. Microservices** (un terminal par service)
 
 ```bash
 cd Backend/<nom-du-service>
 ./mvnw spring-boot:run
 ```
 
-**3. Seconde instance d'un service**
+**4. Seconde instance d'un service**
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8094
 ```
 
-**4. Vérification**
+**5. Vérification**
 
 - http://localhost:8761
 - http://127.0.0.1:8762
+- http://localhost:8080/swagger-ui.html
 
 ---
 
-## 7. Tests des API
+## 8. Tests des API
 
-| Service | Accès | Exemple |
-|---|---|---|
-| Building (GraphQL) | `POST http://localhost:8081/graphql` | `{ buildings { id code name status } }` |
-| Leak Detection | Swagger : `http://localhost:8084/swagger-ui/index.html` | `GET /api/leaks`, `POST /api/leaks`, `PATCH /api/leaks/{id}/verify` |
-| Spare Parts | Swagger : `http://localhost:8086/swagger-ui/index.html` | pièces, catégories, fournisseurs, réservations |
-| User, Water Consumption, Maintenance, Billing | `http://localhost:8082` · `8083` · `8085` · `8087` | API REST décrites dans les controllers de chaque service |
+Tous les tests passent par la Gateway. La collection Postman se trouve dans `Documentation/Postman/` : elle utilise la variable `{{gateway}}` (par défaut `http://localhost:8080`).
+
+| Service | Exemple via la Gateway |
+|---|---|
+| Building (GraphQL) | `POST /graphql` avec `{ buildings { id code name status } }` |
+| User | `GET /api/users` |
+| Water Consumption | `GET /api/measurements` |
+| Leak Detection | `GET /api/leaks`, `PATCH /api/leaks/{id}/verify` |
+| Maintenance | `GET /api/maintenance-requests` |
+| Spare Parts | `GET /api/parts` |
+| Billing | `GET /api/invoices` |
 
 Chaque service renvoie des erreurs normalisées : **400** (requête invalide), **404** (ressource introuvable), **409** (conflit métier).
 
+Les captures des tests Postman se trouvent dans `Documentation/Captures/S6/`.
+
 ---
 
-## 8. Structure du dépôt
+## 9. Structure du dépôt
 
 ```
 AquaSentinel-Tunisia-4DAS16-G5/
 ├── Backend/
 │   ├── serveur-eureka/              Serveur de découverte (profils peer1 / peer2)
+│   ├── passerelle-api/              API Gateway (routage, Swagger, load balancing, Circuit Breaker)
 │   ├── service-batiments/           Building Service – commun (GraphQL)
 │   ├── service-utilisateurs/        User Service
 │   ├── service-consommation/        Water Consumption Service
@@ -206,10 +321,12 @@ AquaSentinel-Tunisia-4DAS16-G5/
 │   ├── service-interventions/       Maintenance Service
 │   ├── service-pieces-rechange/     Spare Parts Service
 │   ├── service-facturation/         Billing Service
+│   ├── start-all.bat / stop-all.bat
 │   └── docker-compose.yml
 ├── Frontend/                        Application Angular (à venir)
 ├── Documentation/
-│   ├── Captures/                    Captures des dashboards Eureka
+│   ├── Captures/                    Captures Eureka (S5) et Gateway (S6)
+│   ├── Postman/                     Collection Postman via la Gateway
 │   ├── Diagrams/                    Diagrammes d'architecture et de classes
 │   ├── Presentation/
 │   └── Dossier_Technique_AquaSentinel.docx
@@ -218,7 +335,7 @@ AquaSentinel-Tunisia-4DAS16-G5/
 
 ---
 
-## 9. Organisation du travail
+## 10. Organisation du travail
 
 - Une branche par fonctionnalité : `feature/<service>` ; intégration sur `feature/microservices`, puis fusion dans `main`.
 - Fusion par **pull request** relue par un autre membre.
@@ -227,7 +344,7 @@ AquaSentinel-Tunisia-4DAS16-G5/
 
 ---
 
-## 10. Avancement
+## 11. Avancement
 
 | Tâche | État |
 |---|:--:|
@@ -238,5 +355,9 @@ AquaSentinel-Tunisia-4DAS16-G5/
 | Service commun en GraphQL (entités, associations, CRUD) | ✅ |
 | Six microservices individuels (entités, associations, CRUD) | ✅ |
 | Projet fonctionnel sur la machine de chaque membre | ✅ |
-| API Gateway, Config Server, Keycloak, RabbitMQ | prévu |
+| API Gateway enregistrée dans Eureka, point d'accès unique | ✅ |
+| Documentation centralisée (Swagger unifié et GraphiQL) | ✅ |
+| Load balancing Random (Leak Detection) et Weighted (Spare Parts) | ✅ |
+| Circuit Breaker Resilience4j avec fallback | ✅ |
+| Config Server, Keycloak, RabbitMQ | prévu |
 | Front-end Angular | prévu |
