@@ -1,0 +1,17 @@
+package com.aquasentinel.servicepiecesrechange.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class PingController {
+
+    @Value("${server.port}")
+    private String port;
+
+    @GetMapping("/api/parts/ping")
+    public String ping() {
+        return "reponse de l'instance " + port;
+    }
+}

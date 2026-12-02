@@ -12,3 +12,5 @@ spring:
     open-in-view: true
   flyway:
     enabled: false
+    server:
+      forward-headers-strategy=framework:

@@ -6,3 +6,4 @@ target/
 .idea/
 *.iml
 target/
+Backend/passerelle-api/gateway.log 
