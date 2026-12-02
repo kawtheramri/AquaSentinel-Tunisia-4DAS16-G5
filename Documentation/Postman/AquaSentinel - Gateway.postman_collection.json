@@ -1,0 +1,209 @@
+{
+  "info": {
+    "_postman_id": "de54b390-28de-434b-acfd-80b9cfec4362",
+    "name": "AquaSentinel - Gateway",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58478258",
+    "_collection_link": "https://go.postman.co/collection/58478258-de54b390-28de-434b-acfd-80b9cfec4362?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Building - GraphQL",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"{ buildings { id code name city status } }\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8090/graphql",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "graphql"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Leak Detection - fuites",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/leaks",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "leaks"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User - liste",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/users",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "users"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Consumption - mesures",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/measurements",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "measurements"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Leak Detection - fuites del",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/leaks/6b05c4e19bb5ae1ad6eb21ff",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "leaks",
+            "6b05c4e19bb5ae1ad6eb21ff"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Maintenance - demandes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/maintenance-requests",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "maintenance-requests"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Spare Parts - pièces",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/parts",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "parts"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Billing - factures",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8090/api/invoices",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "invoices"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Leak Detection - créer",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"buildingId\": 1,\r\n  \"measurementId\": \"GW-TEST-1\",\r\n  \"method\": \"NIGHT_FLOW\",\r\n  \"measuredValue\": 150,\r\n  \"expectedValue\": 100,\r\n  \"isSimulated\": true\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8090/api/leaks",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8090",
+          "path": [
+            "api",
+            "leaks"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
