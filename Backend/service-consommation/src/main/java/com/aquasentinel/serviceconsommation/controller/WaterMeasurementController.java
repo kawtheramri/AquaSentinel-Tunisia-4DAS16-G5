@@ -4,6 +4,7 @@ import com.aquasentinel.serviceconsommation.entity.MeasurementCorrection;
 import com.aquasentinel.serviceconsommation.entity.WaterMeasurement;
 import com.aquasentinel.serviceconsommation.service.WaterMeasurementService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,8 @@ public class WaterMeasurementController {
     }
 
     @Operation(summary = "Releve par id")
+    @ApiResponse(responseCode = "200", description = "Releve trouve")
+    @ApiResponse(responseCode = "404", description = "Releve introuvable")
     @GetMapping("/{id}")
     public WaterMeasurement getById(@PathVariable Long id) {
         return service.findById(id);

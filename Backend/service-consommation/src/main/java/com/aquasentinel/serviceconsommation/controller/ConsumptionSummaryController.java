@@ -4,6 +4,7 @@ import com.aquasentinel.serviceconsommation.entity.ConsumptionSummary;
 import com.aquasentinel.serviceconsommation.entity.PeriodType;
 import com.aquasentinel.serviceconsommation.service.ConsumptionSummaryService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -28,6 +29,8 @@ public class ConsumptionSummaryController {
     }
 
     @Operation(summary = "Bilan par id")
+    @ApiResponse(responseCode = "200", description = "Bilan trouve")
+    @ApiResponse(responseCode = "404", description = "Bilan introuvable")
     @GetMapping("/{id}")
     public ConsumptionSummary getById(@PathVariable Long id) {
         return service.findById(id);
