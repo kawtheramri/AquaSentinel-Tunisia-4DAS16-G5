@@ -191,9 +191,15 @@ Chaque route utilise `lb://<nom-du-service>` : la Gateway récupère les instanc
 
 ![Eureka 8761](Documentation/Captures/S6/eureka-ports-8761.png)
 
+### Accès uniquement via la Gateway
+
+Le Gateway ajoute un header `X-Gateway-Secret` à chaque requête routée (`GatewaySecretFilter`). Chaque microservice vérifie ce header (`GatewayOnlyFilter`) et refuse tout appel direct avec **403 Forbidden**.
+✅ http://localhost:8080/api/parts      → OK (via la Gateway)
+❌ http://localhost:8086/api/parts      → 403 Forbidden
+
 ### Documentation centralisée
 
-- **Swagger unifié** : `http://localhost:8080/swagger-ui.html` regroupe les six services REST dans une seule interface. Les définitions OpenAPI sont récupérées via les routes `/docs/<service>/v3/api-docs` (filtre `StripPrefix=2`).
+- **Swagger unifié** : `http://localhost:8080/swagger-ui.html` (ou `:8090` si le port 8080 est occupé) regroupe les six services REST. Les définitions OpenAPI déclarent le serveur `http://localhost:8090` ; démarre donc le Gateway sur `8090` pour que « Try it out » fonctionne. Les définitions sont récupérées via les routes `/docs/<service>/v3/api-docs` (filtre `StripPrefix=2`).
 - **Building (GraphQL)** : documenté avec GraphiQL, accessible via la Gateway sur `/graphiql?path=/graphql`.
 
 ![Swagger unifié](Documentation/Captures/S6/swagger-unifie.png)
@@ -359,5 +365,6 @@ AquaSentinel-Tunisia-4DAS16-G5/
 | Documentation centralisée (Swagger unifié et GraphiQL) | ✅ |
 | Load balancing Random (Leak Detection) et Weighted (Spare Parts) | ✅ |
 | Circuit Breaker Resilience4j avec fallback | ✅ |
+| Accès aux services restreint au Gateway (header `X-Gateway-Secret`, 403 en direct) | ✅ |
 | Config Server, Keycloak, RabbitMQ | prévu |
 | Front-end Angular | prévu |
