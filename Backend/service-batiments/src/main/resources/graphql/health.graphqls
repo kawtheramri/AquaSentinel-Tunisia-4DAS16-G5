@@ -1,0 +1,51 @@
+extend type Query {
+    buildingHealth(id: ID!): BuildingHealth
+}
+
+"Bilan de santé hydrique d'un bâtiment, calculé à partir de 4 microservices"
+type BuildingHealth {
+    buildingId: ID!
+    buildingName: String
+    buildingType: BuildingType
+    occupants: Int
+    normDailyM3: Float
+    score: Int!
+    grade: String!
+    actions: [String!]!
+    availableSources: Int!
+    consumption: ConsumptionHealth!
+    leaks: LeakHealth!
+    maintenance: MaintenanceHealth!
+    billing: BillingHealth!
+}
+
+type ConsumptionHealth {
+    source: String!
+    readings: Int
+    avgDailyM3: Float
+    litersPerPersonDay: Float
+    normLitersPerPersonDay: Float
+    vsNormPct: Float
+    trendPct: Float
+}
+
+type LeakHealth {
+    source: String!
+    open: Int
+    critical: Int
+    lossM3Day: Float
+}
+
+type MaintenanceHealth {
+    source: String!
+    active: Int
+    overdue: Int
+}
+
+type BillingHealth {
+    source: String!
+    invoices: Int
+    lastInvoiceTnd: Float
+    unpaidTnd: Float
+    trendPct: Float
+}
