@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @Tag(name = "Releves")
 @RestController
@@ -35,7 +36,20 @@ public class WaterMeasurementController {
         return service.findById(id);
     }
 
-    @Operation(summary = "Ajouter un releve")
+    @Operation(summary = "Dernier index valide d'un compteur (utilise par Building pour cloturer un compteur)")
+    @ApiResponse(responseCode = "200", description = "Dernier index trouve")
+    @ApiResponse(responseCode = "404", description = "Aucun releve pour ce compteur")
+    @GetMapping("/meters/{meterRef}/last")
+    public Map<String, Object> lastIndex(@PathVariable String meterRef) {
+        return service.lastIndex(meterRef);
+    }
+
+    @Operation(summary = "Enregistrer un releve (verifie dans Building, publie measurement.recorded)")
+    @ApiResponse(responseCode = "201", description = "Releve enregistre (VALID, ou INVALID si l'index baisse)")
+    @ApiResponse(responseCode = "404", description = "Batiment introuvable")
+    @ApiResponse(responseCode = "409", description = "Doublon, releve anterieur ou batiment non actif")
+    @ApiResponse(responseCode = "422", description = "Compteur non actif / pas de ce batiment, date incoherente")
+    @ApiResponse(responseCode = "503", description = "Building indisponible")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WaterMeasurement create(@Valid @RequestBody WaterMeasurement measurement) {
