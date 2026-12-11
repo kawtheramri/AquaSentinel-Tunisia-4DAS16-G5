@@ -1,0 +1,33 @@
+extend type Query {
+    meterReplacements(buildingId: ID!): [MeterReplacement!]!
+}
+
+extend type Mutation {
+    "Remplace un compteur : l'ancien est clôturé avec son dernier index lu dans Water Consumption"
+    replaceMeterWithReading(buildingId: ID!, oldMeterId: ID!, newMeter: NewMeterInput!): MeterReplacement!
+    "Désactive un bâtiment seulement s'il n'a aucune intervention ouverte dans Maintenance"
+    deactivateBuildingSafely(id: ID!): Building!
+    "Supprime un bâtiment seulement s'il n'a ni relevé (Water) ni intervention (Maintenance)"
+    deleteBuilding(id: ID!): Boolean!
+}
+
+input NewMeterInput {
+    meterRef: String!
+    initialIndexM3: Float!
+    installedAt: String
+}
+
+type MeterReplacement {
+    id: ID!
+    buildingId: ID!
+    oldMeterId: ID!
+    oldMeterRef: String!
+    newMeterId: ID
+    newMeterRef: String!
+    oldInitialIndexM3: Float
+    finalIndexM3: Float
+    consumedM3: Float
+    newInitialIndexM3: Float
+    indexSource: String
+    replacedAt: String
+}
