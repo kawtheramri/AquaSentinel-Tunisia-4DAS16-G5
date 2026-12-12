@@ -21,8 +21,9 @@ public final class Events {
 
     /** Publié par A1. */
     public record LeakDetectedEvent(String eventId, String eventType, String leakId, Long buildingId,
-                                    String rule, String riskLevel, Double measuredDailyM3,
-                                    Double expectedDailyM3, Double estimatedLossM3Day,
+                                    String rule, String suspectedType, String riskLevel,
+                                    Double measuredDailyM3, Double expectedDailyM3,
+                                    Double estimatedLossM3Day, LocalDateTime detectedAt,
                                     LocalDateTime occurredAt) {}
 
     /** Publié par A2 : tout ce dont Maintenance a besoin pour créer l'intervention. */

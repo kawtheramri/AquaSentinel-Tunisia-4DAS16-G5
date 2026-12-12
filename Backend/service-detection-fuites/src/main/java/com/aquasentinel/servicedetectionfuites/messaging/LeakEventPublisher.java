@@ -28,9 +28,9 @@ public class LeakEventPublisher {
 
     public void publishDetected(LeakDetection l, String rule) {
         publish("leak.detected", new Events.LeakDetectedEvent(
-                UUID.randomUUID().toString(), "leak.detected", l.getId(), l.getBuildingId(), rule,
-                name(l.getRiskLevel()), l.getMeasuredValue(), l.getExpectedValue(),
-                l.getEstimatedLossM3Day(), LocalDateTime.now()));
+                UUID.randomUUID().toString(), "leak.detected", l.getId(), l.getBuildingId(),
+                rule, rule, name(l.getRiskLevel()), l.getMeasuredValue(), l.getExpectedValue(),
+                l.getEstimatedLossM3Day(), l.getDetectedAt(), LocalDateTime.now()));
     }
 
     /** A2 : le message est enrichi de la priorité, de l'échéance SLA, du coût et de la cause probable. */
