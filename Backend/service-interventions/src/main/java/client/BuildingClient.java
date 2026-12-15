@@ -1,6 +1,8 @@
 package client;
 
 import exception.BusinessException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -10,7 +12,7 @@ import java.util.Map;
 @Component
 public class BuildingClient {
     private final RestClient restClient;
-    public BuildingClient(RestClient.Builder builder) { this.restClient = builder.baseUrl("http://service-batiments").build(); }
+    public BuildingClient(@LoadBalanced @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder builder) { this.restClient = builder.baseUrl("http://service-batiments").build(); }
     @SuppressWarnings("unchecked")
     public Map<String,Object> findById(Long id) {
         try {
