@@ -25,6 +25,7 @@ public class TechnicianAssignment {
     private Long technicianId;          // réf User.id (autre microservice)
 
     private LocalDateTime assignedAt;
+    private String technicianName;
 
     private LocalDateTime unassignedAt;
 

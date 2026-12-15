@@ -12,7 +12,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
                 "entity",
                 "repository",
                 "service",
-                "controller"
+                "controller",
+                "client",
+                "messaging"
         }
 )
 @EntityScan(basePackages = "entity")

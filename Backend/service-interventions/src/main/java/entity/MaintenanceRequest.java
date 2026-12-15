@@ -42,7 +42,12 @@ public class MaintenanceRequest {
 
     private LocalDateTime completedAt;
 
+    @Column(updatable = false)
+    private LocalDateTime createdAt;
+
     private Double estimatedLossM3Day;
+    private boolean toReassign = false;
+    private boolean escalated = false;
 
     @Column(precision = 12, scale = 2)
     private BigDecimal laborCost = BigDecimal.ZERO;
@@ -72,4 +77,7 @@ public class MaintenanceRequest {
             orphanRemoval = true)
     @OrderBy("changedAt ASC")
     private List<StatusHistory> history = new ArrayList<>();
+
+    @PrePersist
+    void initializeCreatedAt() { if (createdAt == null) createdAt = LocalDateTime.now(); }
 }

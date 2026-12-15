@@ -18,6 +18,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage());
     }
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Map<String, Object>> handle(BusinessException e) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", e.getStatus().value());
+        body.put("message", e.getMessage());
+        if (e.getDetails() != null) body.put("details", e.getDetails());
+        return ResponseEntity.status(e.getStatus()).body(body);
+    }
+
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    public ResponseEntity<Map<String, Object>> handleRemote(org.springframework.web.client.RestClientException e) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Service distant indisponible");
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {

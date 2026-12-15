@@ -1,4 +1,6 @@
 package repository;
 
-public class StatusHistoryRepository {
-}
+import entity.StatusHistory;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StatusHistoryRepository extends JpaRepository<StatusHistory, Long> { }

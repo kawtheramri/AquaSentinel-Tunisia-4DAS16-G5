@@ -9,5 +9,6 @@ public record StatusHistoryResponseDTO(
         Long id,
         MaintenanceStatus oldStatus,
         MaintenanceStatus newStatus,
-        LocalDateTime changedAt
+        LocalDateTime changedAt,
+        String description
 ) {}
