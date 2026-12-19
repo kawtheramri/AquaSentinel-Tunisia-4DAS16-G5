@@ -31,6 +31,11 @@ FROM eclipse-temurin:17-jre AS runtime
 
 WORKDIR /app
 
+# curl est requis par le healthcheck Docker (/actuator/health)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 # Creer un utilisateur non privilegie
 RUN groupadd --system spring \
     && useradd --system --gid spring spring
