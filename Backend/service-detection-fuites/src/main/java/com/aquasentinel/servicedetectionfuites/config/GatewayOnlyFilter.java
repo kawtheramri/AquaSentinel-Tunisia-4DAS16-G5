@@ -21,6 +21,16 @@ public class GatewayOnlyFilter extends OncePerRequestFilter {
     @Value("${gateway.security.secret:aquasentinel-gateway-2026}")
     private String expectedSecret;
 
+    /**
+     * Chemins techniques autorises sans passer par la Gateway :
+     * - /actuator/** : healthcheck Docker et supervision
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/actuator");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
