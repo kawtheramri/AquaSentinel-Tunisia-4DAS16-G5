@@ -7,7 +7,7 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-/** Réservation de pièce liée à une demande d'intervention (référence logique maintenanceRequestId). */
+/** Reservation de piece liee a une demande d'intervention (reference logique maintenanceRequestId). */
 @Entity
 @Table(name = "reservations")
 @Data
@@ -20,12 +20,12 @@ public class Reservation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull(message = "L'identifiant de la demande de maintenance est obligatoire")
-    @Column(nullable = false)
+    /** Null possible pour un HOLD anticipe declenche par une fuite (avant creation d'intervention). */
+    @Column
     private Long maintenanceRequestId;
 
-    @NotNull(message = "La quantité est obligatoire")
-    @Min(value = 1, message = "La quantité réservée doit être au moins 1")
+    @NotNull(message = "La quantite est obligatoire")
+    @Min(value = 1, message = "La quantite reservee doit etre au moins 1")
     @Column(nullable = false)
     private Integer quantity;
 
@@ -37,6 +37,20 @@ public class Reservation {
     private LocalDateTime reservedAt;
 
     private LocalDateTime confirmedAt;
+
+    /** Date d'expiration (TTL) calculee selon la priorite / le type de reservation. */
+    private LocalDateTime expiresAt;
+
+    /** Origine metier (ex: SMART_RESERVE, LEAK_HOLD, MANUAL). */
+    @Column(length = 40)
+    private String source;
+
+    /** Identifiant d'evenement source pour idempotence (ex: leakId). */
+    @Column(length = 120)
+    private String sourceEventId;
+
+    @Column(length = 255)
+    private String note;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "spare_part_id", nullable = false)

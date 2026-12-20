@@ -191,9 +191,15 @@ Chaque route utilise `lb://<nom-du-service>` : la Gateway récupère les instanc
 
 ![Eureka 8761](Documentation/Captures/S6/eureka-ports-8761.png)
 
+### Accès uniquement via la Gateway
+
+Le Gateway ajoute un header `X-Gateway-Secret` à chaque requête routée (`GatewaySecretFilter`). Chaque microservice vérifie ce header (`GatewayOnlyFilter`) et refuse tout appel direct avec **403 Forbidden**.
+✅ http://localhost:8080/api/parts      → OK (via la Gateway)
+❌ http://localhost:8086/api/parts      → 403 Forbidden
+
 ### Documentation centralisée
 
-- **Swagger unifié** : `http://localhost:8080/swagger-ui.html` regroupe les six services REST dans une seule interface. Les définitions OpenAPI sont récupérées via les routes `/docs/<service>/v3/api-docs` (filtre `StripPrefix=2`).
+- **Swagger unifié** : `http://localhost:8080/swagger-ui.html` (ou `:8090` si le port 8080 est occupé) regroupe les six services REST. Les définitions OpenAPI déclarent le serveur `http://localhost:8090` ; démarre donc le Gateway sur `8090` pour que « Try it out » fonctionne. Les définitions sont récupérées via les routes `/docs/<service>/v3/api-docs` (filtre `StripPrefix=2`).
 - **Building (GraphQL)** : documenté avec GraphiQL, accessible via la Gateway sur `/graphiql?path=/graphql`.
 
 ![Swagger unifié](Documentation/Captures/S6/swagger-unifie.png)
@@ -233,6 +239,23 @@ Test : avec le service User démarré, `GET /api/users` répond **200**. Une foi
 |---|---|
 | ![CB up](Documentation/Captures/S6/cb-1-service-up.png) | ![CB fallback](Documentation/Captures/S6/cb-2-fallback.png) |
 
+### Haute disponibilité de la Gateway (nginx)
+
+Deux instances de la Gateway peuvent tourner en parallèle (même nom Eureka `passerelle-api`, ports **8090** et **8092**). Un répartiteur **nginx** expose un point d'entrée unique sur **http://localhost:8888** et bascule automatiquement si une Gateway tombe.
+
+```text
+Navigateur / Postman -> nginx :8888 -> Gateway :8090
+                                   \-> Gateway :8092
+```
+
+- Installation (une fois) : `powershell -ExecutionPolicy Bypass -File Backend\nginx\install-nginx.ps1`
+- Démarrage / arrêt : `Backend\nginx\start-nginx.bat` / `stop-nginx.bat`
+- Swagger : http://localhost:8888/swagger-ui.html
+- Bascule : si une Gateway est injoignable (processus arrêté, timeout), nginx rejoue la requête sur l'autre. Il ne bascule **pas** sur un 503, qui est le fallback métier du Circuit Breaker.
+- Détails, limites et procédure de test : [`Backend/nginx/README.md`](Backend/nginx/README.md)
+
+> Le port **8888** est utilisé car **8080** est occupé par Oracle `TNSLSNR` sur ce poste.
+
 ---
 
 ## 7. Lancement du projet
@@ -264,6 +287,13 @@ cd Backend/passerelle-api
 ./mvnw spring-boot:run
 ```
 
+Pour la haute disponibilité, lancer une **seconde instance** puis nginx :
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8092
+Backend\nginx\start-nginx.bat
+```
+
 Sous Windows, `Backend/start-all.bat` lance l'ensemble des services.
 
 **3. Microservices** (un terminal par service)
@@ -284,6 +314,7 @@ cd Backend/<nom-du-service>
 - http://localhost:8761
 - http://127.0.0.1:8762
 - http://localhost:8080/swagger-ui.html
+- http://localhost:8888/swagger-ui.html (si nginx est utilisé)
 
 ---
 
@@ -321,6 +352,7 @@ AquaSentinel-Tunisia-4DAS16-G5/
 │   ├── service-interventions/       Maintenance Service
 │   ├── service-pieces-rechange/     Spare Parts Service
 │   ├── service-facturation/         Billing Service
+│   ├── nginx/                       Répartiteur HA devant les deux instances de la Gateway
 │   ├── start-all.bat / stop-all.bat
 │   └── docker-compose.yml
 ├── Frontend/                        Application Angular (à venir)
@@ -359,5 +391,6 @@ AquaSentinel-Tunisia-4DAS16-G5/
 | Documentation centralisée (Swagger unifié et GraphiQL) | ✅ |
 | Load balancing Random (Leak Detection) et Weighted (Spare Parts) | ✅ |
 | Circuit Breaker Resilience4j avec fallback | ✅ |
+| Accès aux services restreint au Gateway (header `X-Gateway-Secret`, 403 en direct) | ✅ |
 | Config Server, Keycloak, RabbitMQ | prévu |
 | Front-end Angular | prévu |

@@ -96,4 +96,40 @@ type Mutation {
     replaceMeter(buildingId: ID!, oldMeterId: ID!, newMeter: MeterCreateInput!): Meter!
     assignManager(input: AssignManagerInput!): ManagerAssignment!
     computeBaseline(buildingId: ID!, baselineDailyM3: Float!, method: String!): BaselineProfile!
+    generateEmergencyDispatchPlan(
+        buildingId: ID!
+        incidentType: String
+        targetZone: String
+        requiredPartReferences: [String]
+    ): EmergencyDispatchPlanResponse!
+}
+
+type TechnicianSummary {
+    id: String
+    fullName: String
+    email: String
+}
+
+type EmergencyDispatchPlanResponse {
+    buildingId: ID
+    buildingCode: String
+    buildingName: String
+    buildingStatus: String
+    city: String
+    occupantsCount: Int
+    metersCount: Int
+    incidentType: String
+    targetZone: String
+    activeLeaksCount: Int
+    highestLeakRiskLevel: String
+    hasOngoingIntervention: Boolean
+    ongoingInterventionIds: [String]
+    availableTechniciansCount: Int
+    availableTechnicians: [TechnicianSummary]
+    sparePartsReady: Boolean
+    missingPartReferences: [String]
+    canDispatchImmediately: Boolean
+    recommendedAction: String
+    degradedServices: [String]
+    generatedAt: String
 }

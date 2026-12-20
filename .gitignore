@@ -7,3 +7,5 @@ target/
 *.iml
 target/
 Backend/passerelle-api/gateway.log 
+Backend/nginx/runtime/
+

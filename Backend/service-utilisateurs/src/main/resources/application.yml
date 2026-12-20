@@ -1,5 +1,6 @@
 server:
   port: ${SERVER_PORT:8082}
+  shutdown: graceful
   server:
     forward-headers-strategy=framework:
 
@@ -32,6 +33,9 @@ eureka:
       defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/,http://localhost:8762/eureka/}
     register-with-eureka: true
     fetch-registry: true
+    registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
     instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30

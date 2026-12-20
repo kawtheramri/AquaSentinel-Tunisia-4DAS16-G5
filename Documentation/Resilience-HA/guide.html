@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>AquaSentinel — Résilience et haute disponibilité</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 10.4pt;
+    line-height: 1.45;
+    color: #1e293b;
+    margin: 0;
+  }
+  h1, h2, h3 { color: #0f172a; margin: 0; }
+  h2 {
+    font-size: 17pt;
+    margin: 0 0 10px 0;
+    padding: 6px 0 6px 12px;
+    border-left: 6px solid #0f766e;
+    background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 80%);
+    break-before: page;
+  }
+  h2.first { break-before: auto; }
+  h3 { font-size: 12pt; margin: 16px 0 6px 0; color: #0f766e; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 18px; padding: 0; }
+  li { margin: 3px 0; }
+  strong { color: #0f172a; }
+  code {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 9.2pt;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 1px 4px;
+    color: #0f172a;
+  }
+  pre {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 8.9pt;
+    line-height: 1.5;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 5px solid #0f766e;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    color: #0f172a;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 10px 0;
+    font-size: 9.4pt;
+  }
+  th {
+    background: #0f766e;
+    color: #ffffff;
+    text-align: left;
+    padding: 6px 7px;
+    font-weight: 600;
+  }
+  td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .card {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    background: #ffffff;
+    break-inside: avoid;
+  }
+  .key { background: #ecfdf5; border: 1px solid #6ee7b7; border-left: 5px solid #0f766e; }
+  .warn { background: #fff7ed; border: 1px solid #fed7aa; border-left: 5px solid #ea580c; }
+  .tip { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 5px solid #2563eb; }
+  .badge {
+    display: inline-block;
+    font-size: 8.2pt;
+    font-weight: 700;
+    letter-spacing: .3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .b-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .b-no { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .b-info { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+  .cover {
+    height: 265mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    break-after: page;
+  }
+  .cover .top {
+    background: linear-gradient(135deg, #0f766e 0%, #0369a1 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 36px 34px;
+  }
+  .cover .kicker {
+    font-size: 9.5pt;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    opacity: .92;
+    margin-bottom: 12px;
+  }
+  .cover h1 { color: #ffffff; font-size: 31pt; line-height: 1.1; margin-bottom: 10px; }
+  .cover .sub { font-size: 13pt; opacity: .96; line-height: 1.4; }
+  .cover .meta { margin-top: 22px; font-size: 10pt; opacity: .92; }
+  .cover .chips { margin-top: 26px; }
+  .cover .chip {
+    display: inline-block;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.35);
+    color: #ffffff;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 9.2pt;
+    margin: 3px 4px 3px 0;
+  }
+  .cover .prez {
+    margin-top: 26px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 6px solid #0f766e;
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-size: 11.5pt;
+  }
+  .cover .foot { margin-top: 18px; font-size: 9pt; color: #64748b; }
+  .toc { columns: 2; column-gap: 26px; font-size: 10pt; }
+  .toc div { padding: 3px 0; border-bottom: 1px dotted #cbd5e1; break-inside: avoid; }
+  .qa { margin: 7px 0; break-inside: avoid; }
+  .qa .q { font-weight: 700; color: #0f172a; }
+  .qa .a { margin-top: 2px; color: #334155; }
+  .diagram {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: none;
+    border-left: none;
+    font-size: 9.2pt;
+    line-height: 1.55;
+  }
+  .small { font-size: 9pt; color: #64748b; }
+  .nobreak { break-inside: avoid; }
+  .grid2 { display: flex; gap: 10px; }
+  .grid2 > .card { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- ================= COUVERTURE ================= -->
+<div class="cover">
+  <div class="top">
+    <div class="kicker">Guide de révision — Soutenance</div>
+    <h1>Résilience &amp;<br>Haute Disponibilité</h1>
+    <div class="sub">AquaSentinel — ce qu'on a changé aujourd'hui,<br>expliqué avec des mots simples.</div>
+    <div class="meta">5 décembre 2026 · Projet 4DAS16-G5</div>
+    <div class="chips">
+      <span class="chip">Eureka plus rapide</span>
+      <span class="chip">Retry automatique</span>
+      <span class="chip">Circuit Breaker</span>
+      <span class="chip">2 gateways</span>
+      <span class="chip">nginx :8888</span>
+    </div>
+  </div>
+
+  <div class="prez">
+    <strong>En une phrase :</strong> si un service ou une passerelle tombe,
+    l'application continue de répondre. L'utilisateur ne voit presque rien.
+  </div>
+
+  <div class="foot">
+    Ce document explique : le problème, les mots techniques, les changements,
+    comment démarrer/arrêter nginx, comment tester la bascule, et les questions
+    probables du professeur.
+  </div>
+</div>
+
+<!-- ================= SOMMAIRE ================= -->
+<h2 class="first">Sommaire</h2>
+<div class="toc">
+  <div>1. En 30 secondes</div>
+  <div>2. Le problème de départ</div>
+  <div>3. Le vocabulaire, simplement</div>
+  <div>4. Ce qu'on a changé aujourd'hui</div>
+  <div>5. L'architecture</div>
+  <div>6. Tous les ports</div>
+  <div>7. nginx, c'est quoi ?</div>
+  <div>8. Démarrer, arrêter, redémarrer</div>
+  <div>9. Tester la bascule, pas à pas</div>
+  <div>10. Les résultats mesurés</div>
+  <div>11. Si le professeur demande…</div>
+  <div>12. Limites et suite</div>
+  <div>13. Glossaire</div>
+  <div>14. Fiche mémo</div>
+</div>
+
+<div class="key card" style="margin-top:14px">
+  <strong>À retenir avant de lire :</strong> on n'a pas changé les ports des microservices,
+  ni la base de données, ni le code métier, ni les versions des dépendances,
+  ni le secret <code>X-Gateway-Secret</code>. On a seulement rendu l'infrastructure
+  plus <strong>rapide à réagir</strong> et plus <strong>redondante</strong>.
+</div>
+
+<!-- ================= 1 ================= -->
+<h2>1. En 30 secondes</h2>
+
+<ul>
+  <li><strong>Avant :</strong> quand une instance de service mourait, la gateway continuait
+  parfois à lui envoyer des requêtes. Résultat : des erreurs pendant 1 à 3 minutes.</li>
+  <li><strong>Maintenant :</strong> Eureka prévient plus vite, la gateway <strong>réessaie</strong>
+  sur une autre instance, et un <strong>Circuit Breaker</strong> répond proprement si tout va mal.</li>
+  <li><strong>En plus :</strong> deux gateways tournent en parallèle, et <strong>nginx</strong>
+  choisit automatiquement celle qui est vivante.</li>
+  <li><strong>Résultat :</strong> une panne d'un seul composant ne bloque plus l'application.</li>
+</ul>
+
+<table>
+  <tr><th>Situation</th><th>Avant</th><th>Maintenant</th></tr>
+  <tr><td>Une instance de service est arrêtée proprement</td><td>Erreurs quelques secondes</td><td>Bascule immédiate</td></tr>
+  <tr><td>Une instance crashe brutalement</td><td>Erreurs 1 à 3 min</td><td>Retry immédiat + éviction ~30–45 s</td></tr>
+  <tr><td>Une gateway est arrêtée</td><td>Toute l'application tombe</td><td>nginx bascule sur l'autre gateway</td></tr>
+  <tr><td>Swagger pendant une panne</td><td>Erreurs 500</td><td>Reste disponible</td></tr>
+</table>
+
+<!-- ================= 2 ================= -->
+<h2>2. Le problème de départ</h2>
+
+<p>AquaSentinel est découpé en microservices. Certains services ont <strong>deux instances</strong>
+(par exemple consommation sur <code>8083</code> et <code>8093</code>). La gateway doit choisir
+l'une des deux pour chaque requête.</p>
+
+<p>Le problème : quand une instance meurt, tout le monde ne le sait pas tout de suite.</p>
+
+<div class="card">
+  <strong>Pourquoi 1 à 3 minutes d'erreurs ?</strong>
+  <ol>
+    <li>L'instance morte ne dit plus « je suis vivante » à Eureka.</li>
+    <li>Eureka attend l'expiration de son <em>bail</em> avant de la retirer.</li>
+    <li>La gateway relit l'annuaire Eureka avec un peu de retard.</li>
+    <li>Elle garde aussi une copie en cache un moment.</li>
+    <li>Pendant ce temps, elle peut envoyer des requêtes… dans le vide.</li>
+  </ol>
+</div>
+
+<p><strong>La solution tient en trois idées :</strong></p>
+<table>
+  <tr><th>Idée</th><th>Outil</th><th>Ce que ça fait</th></tr>
+  <tr><td>Prévenir plus vite</td><td>Eureka (réglages plus courts)</td><td>L'instance morte disparaît en ~30–45 s</td></tr>
+  <tr><td>Réessayer tout de suite</td><td>Retry de la gateway</td><td>La requête repart sur l'autre instance</td></tr>
+  <tr><td>Répartir devant</td><td>nginx + 2 gateways</td><td>Si une gateway meurt, l'autre prend le relais</td></tr>
+</table>
+
+<!-- ================= 3 ================= -->
+<h2>3. Le vocabulaire, simplement</h2>
+
+<div class="card">
+  <h3>Eureka — l'annuaire téléphonique</h3>
+  <p>Chaque service s'inscrit dans Eureka et dit régulièrement « je suis vivant ».
+  La gateway consulte cet annuaire pour savoir à quelle adresse envoyer la requête.</p>
+  <p class="small"><strong>Image :</strong> un annuaire où chacun met à jour son numéro.</p>
+</div>
+
+<div class="card">
+  <h3>API Gateway — la standardiste</h3>
+  <p>C'est le point d'entrée de l'application. Elle reçoit toutes les requêtes et les
+  dirige vers le bon microservice. Le client n'a pas besoin de connaître les ports internes.</p>
+  <p class="small"><strong>Image :</strong> une standardiste qui transfère l'appel au bon service.</p>
+</div>
+
+<div class="card">
+  <h3>Load balancing — le répartiteur de travail</h3>
+  <p>Quand un service a plusieurs instances, la gateway répartit les requêtes entre elles
+  (au hasard, en poids, ou à tour de rôle).</p>
+  <p class="small"><strong>Image :</strong> un chef d'équipe qui donne les tâches à ses employés.</p>
+</div>
+
+<div class="card">
+  <h3>Retry — rappeler un autre numéro</h3>
+  <p>Si la gateway tombe sur une instance morte, elle <strong>réessaie automatiquement</strong>
+  sur une autre instance. On ne le fait que pour les <strong>GET</strong> (lectures),
+  pour éviter de créer deux fois la même facture.</p>
+  <p class="small"><strong>Image :</strong> vous appelez un collègue, ça ne répond pas, vous appelez son voisin.</p>
+</div>
+
+<div class="card">
+  <h3>Circuit Breaker — le disjoncteur</h3>
+  <p>Quand un service échoue trop souvent, la gateway arrête temporairement de l'appeler
+  et renvoie une réponse de secours (503 JSON) au lieu de laisser l'utilisateur attendre.</p>
+  <p>Après une pause, elle laisse passer quelques appels de test : si ça remarche, elle
+  referme le circuit ; sinon elle le rouvre.</p>
+  <p class="small"><strong>Image :</strong> le disjoncteur de la maison : en cas de court-circuit,
+  il coupe pour éviter le pire, puis on peut le réenclencher.</p>
+</div>
+
+<div class="card">
+  <h3>Actuator — le tableau de bord</h3>
+  <p>Petit module Spring Boot qui expose des adresses de diagnostic :
+  <code>/actuator/health</code> (« je vais bien »), <code>/actuator/metrics</code>,
+  <code>/actuator/circuitbreakers</code>…</p>
+  <p class="small"><strong>Image :</strong> les voyants du tableau de bord d'une voiture.</p>
+</div>
+
+<div class="card">
+  <h3>nginx — le répartiteur devant les gateways</h3>
+  <p>Un logiciel de routage, très léger, qui écoute sur un seul port et envoie les requêtes
+  vers l'une des deux gateways. Il ne fait pas partie du code Java et n'apparaît pas dans Eureka.</p>
+  <p class="small"><strong>Image :</strong> un standard téléphonique d'entreprise : un seul numéro,
+  plusieurs employés derrière.</p>
+</div>
+
+<!-- ================= 4 ================= -->
+<h2>4. Ce qu'on a changé aujourd'hui</h2>
+
+<table>
+  <tr><th>Changement</th><th>Avant</th><th>Après</th><th>Pourquoi</th></tr>
+  <tr>
+    <td>Renouvellement du bail Eureka</td>
+    <td>Toutes les 30 s</td>
+    <td>Toutes les <strong>10 s</strong></td>
+    <td>Eureka voit plus vite qu'une instance ne répond plus</td>
+  </tr>
+  <tr>
+    <td>Expiration du bail Eureka</td>
+    <td>90 s</td>
+    <td><strong>30 s</strong></td>
+    <td>L'instance morte est retirée plus tôt</td>
+  </tr>
+  <tr>
+    <td>Balayage des instances mortes</td>
+    <td>60 s</td>
+    <td><strong>5 s</strong></td>
+    <td>Le nettoyage de l'annuaire est plus fréquent</td>
+  </tr>
+  <tr>
+    <td>Cache du registre Eureka</td>
+    <td>30 s</td>
+    <td><strong>5 s</strong></td>
+    <td>La gateway lit une liste plus fraîche</td>
+  </tr>
+  <tr>
+    <td>Cache du LoadBalancer</td>
+    <td>35 s</td>
+    <td><strong>5 s</strong></td>
+    <td>La gateway réagit plus vite aux changements</td>
+  </tr>
+  <tr>
+    <td>Retry sur les routes</td>
+    <td>Aucun</td>
+    <td><strong>2 essais</strong> sur les GET</td>
+    <td>Basculer immédiatement sur l'autre instance</td>
+  </tr>
+  <tr>
+    <td>Arrêt des services</td>
+    <td>Brutal</td>
+    <td><strong>Propre</strong> (graceful)</td>
+    <td>L'instance prévient Eureka avant de partir</td>
+  </tr>
+  <tr>
+    <td>Timeout du Circuit Breaker</td>
+    <td>3 s</td>
+    <td><strong>8 s</strong></td>
+    <td>Laisser au retry le temps de basculer</td>
+  </tr>
+  <tr>
+    <td>Deuxième gateway</td>
+    <td>Non</td>
+    <td><strong>8092</strong></td>
+    <td>Une gateway de secours, sans état</td>
+  </tr>
+  <tr>
+    <td>Point d'entrée unique</td>
+    <td>Gateway 8090</td>
+    <td><strong>nginx 8888</strong></td>
+    <td>Bascule automatique entre les deux gateways</td>
+  </tr>
+</table>
+
+<div class="warn card">
+  <strong>Ce qu'on n'a pas touché :</strong> ports des microservices (8081–8087),
+  réglages des bases de données, règles métier, versions des dépendances,
+  et sécurité <code>X-Gateway-Secret</code>. Les routes restent en <code>lb://NOM-SERVICE</code>.
+</div>
+
+<!-- ================= 5 ================= -->
+<h2>5. L'architecture</h2>
+
+<pre class="diagram">
+                 +----------------------------------+
+  Navigateur --->|        nginx  :8888              |
+  Swagger        |  (point d'entree unique)         |
+  Postman        +----------------+-----------------+
+                                  |
+                  +---------------+---------------+
+                  |                               |
+         +--------v--------+             +--------v--------+
+         |  Gateway :8090  |             |  Gateway :8092  |
+         |  passerelle-api |             |  passerelle-api |
+         +--------+--------+             +--------+--------+
+                  |                               |
+                  +---------------+---------------+
+                                  |
+                         Eureka  :8761 / :8762
+                                  |
+        +-------------------------+-------------------------+
+        |           7 microservices (8081 ... 8087)         |
+        |   + 2e instances : 8091, 8093, 8094, 8096         |
+        +---------------------------------------------------+
+</pre>
+
+<h3>Le trajet d'une requête</h3>
+<ol>
+  <li>Le navigateur appelle <code>http://localhost:8888/api/measurements</code>.</li>
+  <li>nginx choisit une gateway vivante (8090 ou 8092), à tour de rôle.</li>
+  <li>La gateway consulte Eureka et choisit une instance du service consommation.</li>
+  <li>Si l'instance est morte, le <strong>Retry</strong> réessaie sur l'autre instance.</li>
+  <li>Si le service est vraiment en panne, le <strong>Circuit Breaker</strong> renvoie un 503 propre.</li>
+</ol>
+
+<div class="key card">
+  <strong>Deux niveaux de bascule, à ne pas confondre :</strong>
+  <ul style="margin-bottom:0">
+    <li><strong>nginx</strong> bascule entre les <strong>gateways</strong> (8090 ↔ 8092).</li>
+    <li><strong>Le Retry de la gateway</strong> bascule entre les <strong>instances d'un microservice</strong> (8083 ↔ 8093).</li>
+  </ul>
+</div>
+
+<!-- ================= 6 ================= -->
+<h2>6. Tous les ports</h2>
+
+<table>
+  <tr><th>Port</th><th>Qui écoute</th><th>Rôle</th></tr>
+  <tr><td><strong>8888</strong></td><td>nginx</td><td>Point d'entrée unique (nouveau)</td></tr>
+  <tr><td><strong>8090</strong></td><td>Gateway Java</td><td>Gateway n°1</td></tr>
+  <tr><td><strong>8092</strong></td><td>Gateway Java</td><td>Gateway n°2 (secours)</td></tr>
+  <tr><td>8761</td><td>Eureka</td><td>Serveur de découverte n°1</td></tr>
+  <tr><td>8762</td><td>Eureka</td><td>Serveur de découverte n°2 (réplication)</td></tr>
+  <tr><td>8081</td><td>service-batiments</td><td>Bâtiments (GraphQL)</td></tr>
+  <tr><td>8082</td><td>service-utilisateurs</td><td>Utilisateurs</td></tr>
+  <tr><td>8083</td><td>service-consommation</td><td>Consommation d'eau</td></tr>
+  <tr><td>8084</td><td>service-detection-fuites</td><td>Détection de fuites</td></tr>
+  <tr><td>8085</td><td>service-interventions</td><td>Interventions</td></tr>
+  <tr><td>8086</td><td>service-pieces-rechange</td><td>Pièces de rechange</td></tr>
+  <tr><td>8087</td><td>service-facturation</td><td>Facturation</td></tr>
+  <tr><td>8091 · 8093 · 8094 · 8096</td><td>2es instances</td><td>Bâtiments · Consommation · Détection · Pièces</td></tr>
+  <tr><td>8080</td><td><strong>Oracle TNSLSNR</strong></td><td>Occupé par un autre logiciel (pas le projet)</td></tr>
+  <tr><td>3307</td><td>MySQL</td><td>Base de données</td></tr>
+  <tr><td>27017</td><td>MongoDB</td><td>Base de données</td></tr>
+</table>
+
+<!-- ================= 7 ================= -->
+<h2>7. nginx, c'est quoi ?</h2>
+
+<p><strong>nginx</strong> (prononcé « engine-x ») est un logiciel de serveur web et de
+<strong>routage</strong>. Il est très utilisé en production pour répartir le trafic entre
+plusieurs serveurs. Ici, on s'en sert comme d'un <strong>répartiteur</strong> :</p>
+
+<ul>
+  <li>Il écoute sur <strong>un seul port, 8888</strong>.</li>
+  <li>Il connaît les deux gateways : <code>8090</code> et <code>8092</code>.</li>
+  <li>Il alterne les requêtes entre les deux (round-robin).</li>
+  <li>Si une gateway ne répond pas, il envoie la requête à l'autre.</li>
+</ul>
+
+<div class="tip card">
+  <strong>Pourquoi un nouveau port 8888 ?</strong> Parce que le navigateur ne sait pas
+  interroger Eureka : il lui faut <strong>une seule adresse fixe</strong>. 8888 est cette adresse.
+  Le port 8080 était déjà pris par Oracle <code>TNSLSNR</code> sur le poste, et 8090/8092
+  sont les gateways. 8888 était libre.
+</div>
+
+<h3>Comment nginx décide de basculer</h3>
+<pre>upstream aquasentinel_gateways {
+    server 127.0.0.1:8090 max_fails=1 fail_timeout=10s;
+    server 127.0.0.1:8092 max_fails=1 fail_timeout=10s;
+}
+
+proxy_next_upstream error timeout;</pre>
+
+<ul>
+  <li><strong>round-robin :</strong> une requête sur 8090, la suivante sur 8092, etc.</li>
+  <li><strong>max_fails=1 :</strong> dès qu'une gateway est injoignable, elle est écartée.</li>
+  <li><strong>fail_timeout=10s :</strong> elle est retestée automatiquement après 10 s.</li>
+  <li><strong>proxy_next_upstream error timeout :</strong> on réessaie sur l'autre gateway
+  en cas de connexion refusée ou de timeout.</li>
+</ul>
+
+<div class="warn card">
+  <strong>Pourquoi on ne bascule PAS sur un 503 ?</strong> Le 503 est la réponse de secours du
+  Circuit Breaker quand un <em>microservice</em> est en panne. Si nginx considérait ce 503 comme
+  une panne de gateway, il écarterait les <strong>deux</strong> gateways à cause d'un seul service
+  défaillant… et casserait tous les autres services. Donc on ne bascule que sur une vraie
+  panne de transport (connexion refusée, timeout).
+</div>
+
+<div class="card">
+  <strong>Health-check passif, qu'est-ce que ça veut dire ?</strong>
+  nginx ne sonde pas activement les gateways en permanence. Il <em>observe</em> les réponses :
+  si une gateway échoue, il la met de côté. C'est suffisant ici. Le health-check actif
+  (sonde toutes les X secondes) est une option avancée (NGINX Plus ou autre outil).
+</div>
+
+<div class="card">
+  <strong>Et Swagger ?</strong> Les services déclarent en dur <code>http://localhost:8090</code>
+  dans leur OpenAPI. nginx réécrit cette adresse en <code>http://localhost:8888</code> dans les
+  réponses <code>/docs/…/v3/api-docs</code>, pour que le bouton « Try it out » passe bien par
+  nginx. Aucun code Java n'a été modifié pour ça.
+</div>
+
+<!-- ================= 8 ================= -->
+<h2>8. Démarrer, arrêter, redémarrer</h2>
+
+<h3>Installation (déjà faite)</h3>
+<p>nginx portable est installé dans <code>Backend\nginx\runtime\</code>. Sur une autre machine,
+il faudrait lancer une seule fois :</p>
+<pre>powershell -ExecutionPolicy Bypass -File Backend\nginx\install-nginx.ps1</pre>
+
+<h3>Démarrer nginx</h3>
+<pre>Backend\nginx\start-nginx.bat</pre>
+<p>Le script vérifie la configuration, démarre nginx et attend que le port 8888 soit ouvert.</p>
+
+<h3>Arrêter nginx</h3>
+<pre>Backend\nginx\stop-nginx.bat</pre>
+
+<h3>Quand faut-il (re)démarrer nginx ?</h3>
+<table>
+  <tr><th>Situation</th><th>Faut-il toucher à nginx ?</th></tr>
+  <tr><td>Après un redémarrage du PC</td><td><span class="badge b-ok">OUI</span> lancer <code>start-nginx.bat</code></td></tr>
+  <tr><td>Après modification de <code>nginx.conf</code></td><td><span class="badge b-ok">OUI</span> <code>stop-nginx.bat</code> puis <code>start-nginx.bat</code></td></tr>
+  <tr><td>Vous arrêtez/relancez une gateway (8090 ou 8092)</td><td><span class="badge b-no">NON</span> nginx bascule tout seul</td></tr>
+  <tr><td>Vous arrêtez/relancez un microservice</td><td><span class="badge b-no">NON</span> la gateway et Eureka gèrent</td></tr>
+  <tr><td>Vous modifiez du code Java</td><td><span class="badge b-no">NON</span> relancer le service concerné suffit</td></tr>
+</table>
+
+<div class="warn card">
+  <strong>Important :</strong> <code>Backend\start-all.bat</code> ne démarre pas nginx.
+  C'est un script séparé. Et nginx a besoin d'<strong>au moins une gateway vivante</strong>
+  pour répondre.
+</div>
+
+<h3>Voir ce que nginx reçoit et vers quelle gateway il envoie</h3>
+<pre>Get-Content Backend\nginx\runtime\logs\aquasentinel-access.log -Tail 10</pre>
+<p>Chaque ligne contient le code HTTP, l'adresse de la gateway utilisée et la durée.
+Exemple :</p>
+<pre>200 127.0.0.1:8090 0.013
+200 127.0.0.1:8092 0.015
+200 127.0.0.1:8090, 127.0.0.1:8092 2.031   &lt;-- 8090 a echoue, bascule sur 8092</pre>
+
+<!-- ================= 9 ================= -->
+<h2>9. Tester la bascule, pas à pas</h2>
+
+<div class="key card">
+  <strong>Objectif :</strong> prouver qu'on peut tuer une gateway et que l'application
+  continue de répondre via l'autre.
+</div>
+
+<ol>
+  <li>Ouvrir <code>http://localhost:8888/swagger-ui.html</code> : la page doit s'afficher.</li>
+  <li>Vérifier une requête :
+    <pre>Invoke-WebRequest http://localhost:8888/api/measurements -UseBasicParsing</pre>
+  </li>
+  <li>Dans IntelliJ, <strong>Stop la gateway 8090</strong> (garder 8092 allumée).</li>
+  <li>Recharger plusieurs fois <code>http://localhost:8888/api/measurements</code> :
+    la réponse doit rester <strong>200</strong>.</li>
+  <li>Regarder le journal :
+    <pre>Get-Content Backend\nginx\runtime\logs\aquasentinel-access.log -Tail 10</pre>
+    On voit d'abord <code>8090, 8092</code> (bascule), puis uniquement <code>8092</code>.
+  </li>
+  <li>Relancer 8090 dans IntelliJ. Après ~10 s, nginx la réutilise automatiquement.</li>
+</ol>
+
+<h3>Test en boucle (PowerShell)</h3>
+<pre>1..20 | ForEach-Object {
+    (Invoke-WebRequest "http://localhost:8888/api/measurements" -UseBasicParsing).StatusCode
+} | Group-Object | Select-Object Count, Name</pre>
+<p>Résultat attendu : uniquement des <code>200</code>.</p>
+
+<h3>Vérifier les deux gateways dans Eureka</h3>
+<pre>Invoke-RestMethod "http://localhost:8761/eureka/apps/PASSERELLE-API" -Headers @{Accept='application/json'} | Select-Object -ExpandProperty application | Select-Object -ExpandProperty instance | Select-Object instanceId, status</pre>
+<p>On doit voir <code>passerelle-api:8090</code> et <code>passerelle-api:8092</code> en <code>UP</code>.</p>
+
+<!-- ================= 10 ================= -->
+<h2>10. Les résultats mesurés</h2>
+
+<h3>Bascule d'instance de microservice (gateway)</h3>
+<p>Test : on tue brutalement l'instance consommation 8093, puis on envoie des GET.</p>
+<table>
+  <tr><th>Route</th><th>Ancienne gateway (sans retry)</th><th>Nouvelle gateway (avec retry)</th></tr>
+  <tr><td><code>GET /api/measurements</code> (30 appels)</td><td>4 / 30 OK</td><td><strong>23 / 30 OK</strong></td></tr>
+  <tr><td><code>GET /docs/consommation/v3/api-docs</code> (10 appels)</td><td>5 / 10 OK</td><td><strong>10 / 10 OK</strong></td></tr>
+</table>
+<p class="small">Les 7 échecs restants étaient des timeouts du Circuit Breaker réglé à 3 s.
+On l'a ensuite passé à <strong>8 s</strong> pour laisser le retry basculer : le résidu doit
+disparaître. C'est le réglage à vérifier en démonstration.</p>
+
+<h3>Bascule de gateway (nginx)</h3>
+<table>
+  <tr><th>Test</th><th>Résultat</th></tr>
+  <tr><td>15 GET via nginx, avec la première gateway volontairement morte</td><td><strong>15 / 15 en 200</strong></td></tr>
+  <tr><td>Répartition round-robin sur 10 requêtes</td><td><strong>5 sur 8090, 5 sur 8092</strong></td></tr>
+  <tr><td>Appel direct à un service (sans secret)</td><td><strong>403</strong> (sécurité intacte)</td></tr>
+  <tr><td>Même appel via nginx</td><td><strong>200</strong></td></tr>
+  <tr><td>POST GraphQL via nginx</td><td><strong>200</strong></td></tr>
+</table>
+
+<p class="small">Sur la première requête après la mort d'une gateway, il peut y avoir ~2 s
+d'attente (le temps de constater que la connexion échoue), puis nginx bascule et met la
+gateway fautive de côté pendant 10 s.</p>
+
+<!-- ================= 11 ================= -->
+<h2>11. Si le professeur demande…</h2>
+
+<div class="qa">
+  <div class="q">1. Pourquoi avoir fait tout ça ?</div>
+  <div class="a">Parce qu'une seule instance morte provoquait 1 à 3 minutes d'erreurs, y compris
+  sur Swagger. On voulait que l'application reste disponible malgré une panne.</div>
+</div>
+
+<div class="qa">
+  <div class="q">2. Pourquoi Eureka ne le voit pas tout de suite ?</div>
+  <div class="a">Eureka est un annuaire à cohérence différée : il attend l'expiration du bail,
+  puis un balayage, puis la gateway doit relire le registre. Avec les nouveaux réglages
+  (10 s / 30 s / 5 s / 5 s), le pire cas tombe à ~30–45 s. Un arrêt propre, lui, prévient
+  Eureka immédiatement.</div>
+</div>
+
+<div class="qa">
+  <div class="q">3. Pourquoi le retry seulement sur les GET ?</div>
+  <div class="a">Parce qu'un GET est une lecture : on peut le rejouer sans consequence.
+  Un POST peut créer une facture ou une intervention ; le rejouer pourrait créer un doublon.
+  On préfère donc ne pas rejouer les écritures.</div>
+</div>
+
+<div class="qa">
+  <div class="q">4. Quelle différence entre le retry de la gateway et nginx ?</div>
+  <div class="a">Ce sont deux niveaux différents. La gateway réessaie sur une autre
+  <strong>instance de microservice</strong> (8083 ↔ 8093). nginx réessaie sur une autre
+  <strong>gateway</strong> (8090 ↔ 8092). Les deux sont complémentaires.</div>
+</div>
+
+<div class="qa">
+  <div class="q">5. Pourquoi ne pas basculer sur un 503 dans nginx ?</div>
+  <div class="a">Parce qu'un 503 est le fallback du Circuit Breaker quand un service métier est
+  en panne. Si nginx prenait ce 503 pour une panne de gateway, il écarterait les deux gateways
+  à cause d'un seul service, et tous les autres services deviendraient inaccessibles.
+  On ne bascule que sur une vraie panne de transport (connexion refusée, timeout).</div>
+</div>
+
+<div class="qa">
+  <div class="q">6. Pourquoi 8 s pour le Circuit Breaker ?</div>
+  <div class="a">Sur ce poste, une instance morte met ~2 s à échouer. Avec un timeout de 3 s,
+  le Circuit Breaker coupait avant que le retry ait fini de basculer, d'où des 503.
+  8 s laisse le temps au retry. Contrepartie : si un service est vraiment figé, le fallback
+  met jusqu'à 8 s au lieu de 3 s.</div>
+</div>
+
+<div class="qa">
+  <div class="q">7. Pourquoi ne pas descendre encore le bail Eureka (5 s) ?</div>
+  <div class="a">Parce qu'un pic de GC ou une machine lente pourrait faire croire qu'une instance
+  vivante est morte, et la retirer à tort. 10 s / 30 s est un bon compromis.</div>
+</div>
+
+<div class="qa">
+  <div class="q">8. À quoi sert Actuator ?</div>
+  <div class="a">Il expose des adresses de diagnostic comme <code>/actuator/health</code> (UP/DOWN),
+  <code>/actuator/metrics</code> et <code>/actuator/circuitbreakers</code>. C'est utile pour la
+  supervision, et ce serait la base d'un health-check actif (option avancée).</div>
+</div>
+
+<div class="qa">
+  <div class="q">9. Pourquoi le port 8888 ?</div>
+  <div class="a">Parce que 8080 est occupé par Oracle TNSLSNR sur le poste, 8090 et 8092 sont
+  les gateways, et 8888 était libre. C'est uniquement le port d'écoute de nginx, modifiable
+  dans <code>nginx.conf</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">10. La gateway est-elle encore un point unique de défaillance ?</div>
+  <div class="a">La gateway seule, non : il y en a deux. En revanche, <strong>nginx devient le
+  point d'entrée unique</strong> : s'il tombe, plus d'accès. Et tout tourne sur une seule machine.
+  Pour aller plus loin : deux nginx + une IP virtuelle (keepalived), ou un load balancer cloud.</div>
+</div>
+
+<div class="qa">
+  <div class="q">11. Que se passe-t-il si les deux gateways tombent ?</div>
+  <div class="a">nginx renvoie une erreur 502/504 : les microservices sont toujours vivants,
+  mais plus joignables depuis l'extérieur. Il suffit de relancer une gateway ; nginx la
+  réintègre automatiquement.</div>
+</div>
+
+<div class="qa">
+  <div class="q">12. Comment prouver que ça marche ?</div>
+  <div class="a">Ouvrir Swagger sur 8888, arrêter la gateway 8090, recharger : ça reste 200.
+  Le journal nginx montre la bascule (<code>8090, 8092</code> puis <code>8092</code>).
+  Même principe pour une instance de service : couper 8093, les GET restent 200.</div>
+</div>
+
+<div class="qa">
+  <div class="q">13. Quelles sont les limites ?</div>
+  <div class="a">Tout est sur une seule machine ; le health-check nginx est passif ; les POST
+  ne sont pas rejoués (choix volontaire) ; pas de TLS en local. Ce sont des limites assumées,
+  pas des bugs.</div>
+</div>
+
+<!-- ================= 12 ================= -->
+<h2>12. Limites et suite</h2>
+
+<table>
+  <tr><th>Limite</th><th>Explication</th><th>Solution possible</th></tr>
+  <tr>
+    <td>Une seule machine</td>
+    <td>Si le poste tombe, toute l'application tombe</td>
+    <td>Deux machines / conteneurs sur deux hôtes</td>
+  </tr>
+  <tr>
+    <td>Health-check passif</td>
+    <td>nginx réagit après l'échec, il ne sonde pas</td>
+    <td>Health-check actif (NGINX Plus, HAProxy, Kubernetes)</td>
+  </tr>
+  <tr>
+    <td>POST non rejoués</td>
+    <td>Éviter les doublons métier</td>
+    <td>Rendre les écritures idempotentes (clé d'idempotence)</td>
+  </tr>
+  <tr>
+    <td>Pas de TLS</td>
+    <td>Montage local en HTTP</td>
+    <td>HTTPS sur nginx + certificats</td>
+  </tr>
+  <tr>
+    <td>nginx = point unique</td>
+    <td>Un seul répartiteur</td>
+    <td>Deux nginx + IP virtuelle / load balancer</td>
+  </tr>
+</table>
+
+<!-- ================= 13 ================= -->
+<h2>13. Glossaire</h2>
+
+<table>
+  <tr><th>Mot</th><th>Définition simple</th></tr>
+  <tr><td><strong>Instance</strong></td><td>Une copie qui tourne d'un service (ex. consommation sur 8083 et 8093).</td></tr>
+  <tr><td><strong>Bail (lease)</strong></td><td>La durée pendant laquelle Eureka considère une instance comme vivante sans nouvelles d'elle.</td></tr>
+  <tr><td><strong>Éviction</strong></td><td>Le retrait d'une instance morte de l'annuaire Eureka.</td></tr>
+  <tr><td><strong>Registre</strong></td><td>La liste des services et de leurs adresses, tenue par Eureka.</td></tr>
+  <tr><td><strong>Load balancing</strong></td><td>Répartir les requêtes entre plusieurs instances.</td></tr>
+  <tr><td><strong>Retry</strong></td><td>Réessayer automatiquement une requête qui a échoué.</td></tr>
+  <tr><td><strong>Circuit Breaker</strong></td><td>Couper temporairement les appels à un service en difficulté et répondre vite.</td></tr>
+  <tr><td><strong>Fallback</strong></td><td>La réponse de secours renvoyée quand le circuit est ouvert (ici un 503 JSON).</td></tr>
+  <tr><td><strong>Graceful shutdown</strong></td><td>Arrêt propre : le service finit ses requêtes et prévient Eureka avant de partir.</td></tr>
+  <tr><td><strong>Round-robin</strong></td><td>Alterner les requêtes : une sur le premier, une sur le deuxième, etc.</td></tr>
+  <tr><td><strong>Upstream</strong></td><td>Un serveur derrière nginx (ici une gateway).</td></tr>
+  <tr><td><strong>Health-check</strong></td><td>Vérifier régulièrement qu'un serveur est vivant.</td></tr>
+  <tr><td><strong>Idempotent</strong></td><td>Une opération qu'on peut répéter sans changer le résultat (un GET, par exemple).</td></tr>
+</table>
+
+<!-- ================= 14 ================= -->
+<h2>14. Fiche mémo</h2>
+
+<h3>URLs utiles</h3>
+<table>
+  <tr><th>Quoi</th><th>Adresse</th></tr>
+  <tr><td>Swagger (point d'entrée HA)</td><td><code>http://localhost:8888/swagger-ui.html</code></td></tr>
+  <tr><td>API via nginx</td><td><code>http://localhost:8888/api/...</code></td></tr>
+  <tr><td>Santé nginx</td><td><code>http://localhost:8888/nginx-health</code></td></tr>
+  <tr><td>Gateway 1 (diagnostic)</td><td><code>http://localhost:8090</code></td></tr>
+  <tr><td>Gateway 2 (diagnostic)</td><td><code>http://localhost:8092</code></td></tr>
+  <tr><td>Eureka</td><td><code>http://localhost:8761</code> · <code>http://localhost:8762</code></td></tr>
+</table>
+
+<h3>Commandes</h3>
+<pre># Demarrer nginx
+Backend\nginx\start-nginx.bat
+
+# Arreter nginx
+Backend\nginx\stop-nginx.bat
+
+# Voir les 10 dernieres requetes et la gateway utilisee
+Get-Content Backend\nginx\runtime\logs\aquasentinel-access.log -Tail 10
+
+# Tester 20 fois une route via nginx
+1..20 | ForEach-Object {
+    (Invoke-WebRequest "http://localhost:8888/api/measurements" -UseBasicParsing).StatusCode
+} | Group-Object | Select-Object Count, Name</pre>
+
+<h3>À dire en 3 phrases</h3>
+<div class="key card">
+  <ol style="margin-bottom:0">
+    <li>On a accéléré Eureka et ajouté un retry pour que la gateway bascule presque
+    instantanément sur une autre instance quand l'une meurt.</li>
+    <li>On a ajouté un Circuit Breaker réglé à 8 s pour couper proprement si un service
+    est vraiment en panne, sans bloquer l'utilisateur.</li>
+    <li>On a mis deux gateways derrière nginx sur le port 8888 : si une gateway tombe,
+    l'autre prend le relais automatiquement.</li>
+  </ol>
+</div>
+
+<p class="small" style="margin-top:18px;text-align:center">
+  AquaSentinel · 4DAS16-G5 · Guide de révision résilience &amp; haute disponibilité · 5 décembre 2026
+</p>
+
+</body>
+</html>

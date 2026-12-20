@@ -204,6 +204,1072 @@
         }
       },
       "response": []
+    },
+    {
+      "name": "Building compteurs + Water S1/A1",
+      "description": "Fonctions ajoutees : Building (remplacement de compteur, desactivation/suppression controlees, building.updated, user.deactivated) et Water (S1 enregistrement d'un releve, A1 measurement.recorded). A lancer dans l'ordre. RabbitMQ : docker compose -f Backend/service-consommation/docker-compose.yml up -d",
+      "item": [
+        {
+          "name": "0. RabbitMQ - vider building.audit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"runId\", Date.now().toString().slice(-8));",
+                  "pm.collectionVariables.set(\"managerId\", 900000 + Math.floor(Math.random() * 99999));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"file building.audit videe (204)\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "http://localhost:15672/api/queues/%2F/building.audit/contents",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "guest",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "guest",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1. Building - creer batiment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json().data.createBuilding;",
+                  "pm.test(\"batiment cree en TO_ASSIGN\", () => pm.expect(b.status).to.eql(\"TO_ASSIGN\"));",
+                  "pm.collectionVariables.set(\"buildingId\", b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($input: BuildingCreateInput!) { createBuilding(input: $input) { id code status } }\",\n  \"variables\": {\n    \"input\": {\n      \"code\": \"DEMO-{{runId}}\",\n      \"name\": \"Residence Demo\",\n      \"type\": \"APARTMENT_BUILDING\",\n      \"city\": \"Tunis\",\n      \"occupantsCount\": 40,\n      \"tariffCategory\": \"RESIDENTIEL\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Building - installer compteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m = pm.response.json().data.installMeter;",
+                  "pm.test(\"compteur actif\", () => pm.expect(m.status).to.eql(\"ACTIVE\"));",
+                  "pm.collectionVariables.set(\"meterId\", m.id);",
+                  "pm.collectionVariables.set(\"meterRef\", m.meterRef);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($input: MeterCreateInput!) { installMeter(input: $input) { id meterRef status } }\",\n  \"variables\": {\n    \"input\": {\n      \"buildingId\": \"{{buildingId}}\",\n      \"meterRef\": \"CPT-{{runId}}\",\n      \"initialIndexM3\": 100,\n      \"installedAt\": \"2026-01-01\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Building - assigner gestionnaire (ACTIVE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"gestionnaire assigne\", () => pm.expect(pm.response.json().data.assignManager.id).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($input: AssignManagerInput!) { assignManager(input: $input) { id managerId } }\",\n  \"variables\": {\n    \"input\": {\n      \"buildingId\": \"{{buildingId}}\",\n      \"managerId\": \"{{managerId}}\",\n      \"reason\": \"Demo\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Water S1 - batiment introuvable (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404 batiment introuvable\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": 999999999,\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 110,\n  \"measuredAt\": \"2026-12-01T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5. Water S1 - releve valide (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m = pm.response.json();",
+                  "pm.test(\"201 cree\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"VALID\", () => pm.expect(m.status).to.eql(\"VALID\"));",
+                  "pm.test(\"consommation = 112.5 - index initial 100\", () => pm.expect(m.consumptionM3).to.eql(12.5));",
+                  "pm.collectionVariables.set(\"measurementId\", m.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 112.5,\n  \"measuredAt\": \"2026-12-01T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Water S1 - deuxieme releve (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 cree\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"consommation = 120 - 112.5\", () => pm.expect(pm.response.json().consumptionM3).to.eql(7.5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 120,\n  \"measuredAt\": \"2026-12-02T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7. Water S1 - doublon (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 doublon\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 120,\n  \"measuredAt\": \"2026-12-02T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8. Water S1 - index en baisse (INVALID)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 mais INVALID\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().status).to.eql(\"INVALID\");",
+                  "    pm.expect(pm.response.json().consumptionM3).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 110,\n  \"measuredAt\": \"2026-12-03T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "9. Water S1 - compteur d'un autre batiment (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"422 compteur inconnu\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"INCONNU-{{runId}}\",\n  \"indexM3\": 130,\n  \"measuredAt\": \"2026-12-03T09:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. Water - dernier index du compteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dernier index valide = 120 (le releve INVALID est ignore)\", () => pm.expect(pm.response.json().indexM3).to.eql(120));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/measurements/meters/{{meterRef}}/last"
+          },
+          "response": []
+        },
+        {
+          "name": "11. RabbitMQ - measurement.recorded recu par Leak",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 7000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const q = pm.response.json();",
+                  "pm.test(\"file de Leak Detection existe\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"des evenements measurement.recorded ont ete publies\", () => pm.expect(q.message_stats.publish).to.be.at.least(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:15672/api/queues/%2F/leak-detection.measurement-recorded",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "guest",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "guest",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12. Building - remplacer le compteur (lit l'index dans Water)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json().data.replaceMeterWithReading;",
+                  "pm.test(\"index de cloture lu dans Water\", () => {",
+                  "    pm.expect(r.indexSource).to.eql(\"WATER_READING\");",
+                  "    pm.expect(r.finalIndexM3).to.eql(120);",
+                  "    pm.expect(r.consumedM3).to.eql(20);",
+                  "});",
+                  "pm.collectionVariables.set(\"newMeterRef\", r.newMeterRef);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($b: ID!, $old: ID!, $m: NewMeterInput!) { replaceMeterWithReading(buildingId: $b, oldMeterId: $old, newMeter: $m) { id oldMeterRef newMeterRef finalIndexM3 consumedM3 indexSource } }\",\n  \"variables\": {\n    \"b\": \"{{buildingId}}\",\n    \"old\": \"{{meterId}}\",\n    \"m\": {\n      \"meterRef\": \"CPT-{{runId}}-B\",\n      \"initialIndexM3\": 0,\n      \"installedAt\": \"2026-12-04\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. Building - historique des remplacements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1 remplacement trace\", () => pm.expect(pm.response.json().data.meterReplacements.length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query($b: ID!) { meterReplacements(buildingId: $b) { oldMeterRef newMeterRef finalIndexM3 replacedAt } }\",\n  \"variables\": {\n    \"b\": \"{{buildingId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "14. Building - remplacer a nouveau l'ancien compteur (CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CONFLICT : compteur deja remplace\", () => pm.expect(pm.response.json().errors[0].extensions.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($b: ID!, $old: ID!, $m: NewMeterInput!) { replaceMeterWithReading(buildingId: $b, oldMeterId: $old, newMeter: $m) { id } }\",\n  \"variables\": {\n    \"b\": \"{{buildingId}}\",\n    \"old\": \"{{meterId}}\",\n    \"m\": {\n      \"meterRef\": \"CPT-{{runId}}-C\",\n      \"initialIndexM3\": 0\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "15. Water S1 - ancien compteur refuse (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"422 compteur REPLACED\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{meterRef}}\",\n  \"indexM3\": 125,\n  \"measuredAt\": \"2026-12-05T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "16. Water S1 - releve du nouveau compteur (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 et consommation depuis l'index initial 0\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().consumptionM3).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{newMeterRef}}\",\n  \"indexM3\": 5,\n  \"measuredAt\": \"2026-12-05T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "17. Building - supprimer batiment avec releves (CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CONFLICT : des releves existent\", () => pm.expect(pm.response.json().errors[0].extensions.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($id: ID!) { deleteBuilding(id: $id) }\",\n  \"variables\": {\n    \"id\": \"{{buildingId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "18. Building - desactiver (controle Maintenance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"batiment INACTIVE\", () => pm.expect(pm.response.json().data.deactivateBuildingSafely.status).to.eql(\"INACTIVE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($id: ID!) { deactivateBuildingSafely(id: $id) { id status } }\",\n  \"variables\": {\n    \"id\": \"{{buildingId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "19. Building - desactiver une 2e fois (CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CONFLICT : deja inactif\", () => pm.expect(pm.response.json().errors[0].extensions.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($id: ID!) { deactivateBuildingSafely(id: $id) { id status } }\",\n  \"variables\": {\n    \"id\": \"{{buildingId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "20. Water S1 - batiment inactif (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 releves bloques\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/measurements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": {{buildingId}},\n  \"meterRef\": \"{{newMeterRef}}\",\n  \"indexM3\": 9,\n  \"measuredAt\": \"2026-12-06T08:00:00\",\n  \"source\": \"METER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "21. Building - 2e batiment du meme gestionnaire",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"building2Id\", pm.response.json().data.createBuilding.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($input: BuildingCreateInput!) { createBuilding(input: $input) { id status } }\",\n  \"variables\": {\n    \"input\": {\n      \"code\": \"DEMO-{{runId}}-2\",\n      \"name\": \"Hotel Demo\",\n      \"type\": \"HOTEL\",\n      \"city\": \"Sousse\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "22. Building - assigner le gestionnaire au 2e batiment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"gestionnaire assigne\", () => pm.expect(pm.response.json().data.assignManager.id).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($input: AssignManagerInput!) { assignManager(input: $input) { id } }\",\n  \"variables\": {\n    \"input\": {\n      \"buildingId\": \"{{building2Id}}\",\n      \"managerId\": \"{{managerId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "23. RabbitMQ - publier user.deactivated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"message route vers building.user-deactivated\", () => pm.expect(pm.response.json().routed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:15672/api/exchanges/%2F/aquasentinel.events/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"content_type\": \"application/json\"\n  },\n  \"routing_key\": \"user.deactivated\",\n  \"payload\": \"{\\\"eventId\\\":\\\"user-off-{{runId}}\\\",\\\"userId\\\":{{managerId}}}\",\n  \"payload_encoding\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "guest",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "guest",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "24. Building - le 2e batiment passe TO_ASSIGN",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 3000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TO_ASSIGN apres user.deactivated\", () => pm.expect(pm.response.json().data.buildingById.status).to.eql(\"TO_ASSIGN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query($id: ID!) { buildingById(id: $id) { id status } }\",\n  \"variables\": {\n    \"id\": \"{{building2Id}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "25. RabbitMQ - republier le meme eventId (idempotence)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"message route (le log Building affiche DOUBLON_IGNORE)\", () => pm.expect(pm.response.json().routed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:15672/api/exchanges/%2F/aquasentinel.events/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"properties\": {\n    \"content_type\": \"application/json\"\n  },\n  \"routing_key\": \"user.deactivated\",\n  \"payload\": \"{\\\"eventId\\\":\\\"user-off-{{runId}}\\\",\\\"userId\\\":{{managerId}}}\",\n  \"payload_encoding\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "guest",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "guest",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "26. Building - supprimer le 2e batiment (sans releves)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"batiment supprime\", () => pm.expect(pm.response.json().data.deleteBuilding).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation($id: ID!) { deleteBuilding(id: $id) }\",\n  \"variables\": {\n    \"id\": \"{{building2Id}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "27. RabbitMQ - lire building.audit (building.updated)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const changes = pm.response.json().map(m => JSON.parse(m.payload).change);",
+                  "console.log(changes);",
+                  "pm.test(\"building.updated publies\", () => {",
+                  "    pm.expect(changes).to.include(\"METER_REPLACED\");",
+                  "    pm.expect(changes).to.include(\"STATUS_CHANGED\");",
+                  "    pm.expect(changes).to.include(\"MANAGER_REMOVED\");",
+                  "    pm.expect(changes).to.include(\"DELETED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:15672/api/queues/%2F/building.audit/get",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 50,\n  \"ackmode\": \"ack_requeue_true\",\n  \"encoding\": \"auto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "guest",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "guest",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090"
     }
   ]
 }
