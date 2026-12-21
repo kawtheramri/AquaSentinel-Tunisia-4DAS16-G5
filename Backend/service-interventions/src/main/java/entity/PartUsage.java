@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import entity.enums.ReservationStatus;
 
 @Entity
 @Table(name = "part_usages")
@@ -22,11 +23,13 @@ public class PartUsage {
     private String partReference;       // réf SparePart.reference (autre microservice)
 
     private Integer quantity;
+    private Long reservationId;   // id de la réservation côté service-pieces-rechange (sert à l'annuler)
 
     @Column(precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
-    private String reservationStatus;
+    @Enumerated(EnumType.STRING)
+    private ReservationStatus reservationStatus;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "maintenance_request_id")

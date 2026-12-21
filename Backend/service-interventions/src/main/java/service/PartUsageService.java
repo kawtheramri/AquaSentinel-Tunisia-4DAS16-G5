@@ -5,6 +5,7 @@ import dto.PartUsageRequestDTO;
 import dto.PartUsageResponseDTO;
 import entity.MaintenanceRequest;
 import entity.PartUsage;
+import entity.enums.ReservationStatus;
 import exception.ResourceNotFoundException;
 import repository.MaintenanceRequestRepository;
 
@@ -92,7 +93,8 @@ public class PartUsageService {
         part.setPartReference(dto.partReference());
         part.setQuantity(dto.quantity());
         part.setUnitPrice(dto.unitPrice());
-        part.setReservationStatus(dto.reservationStatus());
+        part.setReservationStatus(dto.reservationStatus() == null || dto.reservationStatus().isBlank()
+                ? null : ReservationStatus.valueOf(dto.reservationStatus().toUpperCase()));
     }
 
     private void recalculatePartsCost(MaintenanceRequest request) {
@@ -111,7 +113,7 @@ public class PartUsageService {
                 p.getPartReference(),
                 p.getQuantity(),
                 p.getUnitPrice(),
-                p.getReservationStatus()
+                p.getReservationStatus() == null ? null : p.getReservationStatus().name()
         );
     }
 }

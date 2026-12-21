@@ -31,6 +31,9 @@ public class StatusHistory {
 
     private Long changedBy;             // réf JWT (id de l'utilisateur)
 
+    @Column(length = 500)
+    private String description;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "maintenance_request_id")
     private MaintenanceRequest maintenanceRequest;
