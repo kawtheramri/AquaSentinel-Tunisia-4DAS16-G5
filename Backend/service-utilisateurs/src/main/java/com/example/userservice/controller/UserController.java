@@ -22,5 +22,6 @@ public class UserController{
  @GetMapping("/{id}/login-attempts") public Page<Responses.AttemptView> attempts(@PathVariable Long id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){return users.loginAttempts(id,PageRequest.of(page,size,Sort.by("attemptedAt").descending())).map(Responses::attempt);}
  @GetMapping("/{id}/technician-profile") public Responses.TechnicianView technician(@PathVariable Long id){return Responses.technician(technicians.get(id));}
  @PutMapping("/{id}/technician-profile") public Responses.TechnicianView updateTechnician(@PathVariable Long id,@Valid @RequestBody Requests.TechnicianPayload p){return Responses.technician(technicians.update(id,p));}
+ @PostMapping("/{id}/technician-profile/leave") public Responses.TechnicianView leave(@PathVariable Long id,@Valid @RequestBody Requests.LeavePayload p){return Responses.technician(technicians.declareLeave(id,p));}
  @PatchMapping("/{id}/technician-profile/availability") public Responses.TechnicianView availability(@PathVariable Long id,@Valid @RequestBody Requests.AvailabilityPayload p){return Responses.technician(technicians.availability(id,p));}
 }

@@ -12,4 +12,5 @@ public final class Requests {
  public record RolePayload(@NotNull RoleName name,@Size(max=255) String description){}
  public record TechnicianPayload(@Size(max=120) String speciality,@Size(max=160) String serviceZone){}
  public record AvailabilityPayload(@NotNull Availability availability){}
+ public record LeavePayload(@NotNull java.time.LocalDate from,java.time.LocalDate until){}
 }

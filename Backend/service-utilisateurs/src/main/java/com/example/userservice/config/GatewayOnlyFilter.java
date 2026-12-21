@@ -13,13 +13,26 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Refuse tout appel qui ne vient pas de la Gateway (ou d'un autre microservice)
+ * grâce au header X-Gateway-Secret.
+ * Exception : /actuator/** reste accessible pour l'observabilité (captures, healthcheck Docker).
+ */
 @Component
 public class GatewayOnlyFilter extends OncePerRequestFilter {
 
-    private static final String HEADER = "X-Gateway-Secret";
+    public static final String HEADER = "X-Gateway-Secret";
 
     @Value("${gateway.security.secret:aquasentinel-gateway-2026}")
     private String expectedSecret;
+
+    @Value("${gateway.security.enabled:true}")
+    private boolean enabled;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return !enabled || request.getRequestURI().startsWith("/actuator");
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
