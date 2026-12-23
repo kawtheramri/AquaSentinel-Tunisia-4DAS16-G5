@@ -24,6 +24,11 @@ export const routes: Routes = [
         data: { title: 'Utilisateurs' }
       },
       {
+        path: 'consommation',
+        loadComponent: () => import('./features/consommation/consommation.component').then(m => m.ConsommationComponent),
+        data: { title: 'Consommation' }
+      },
+      {
         path: 'fuites',
         loadComponent: () => import('./features/fuites/fuites.component').then(m => m.FuitesComponent),
         data: { title: 'Fuites' }
