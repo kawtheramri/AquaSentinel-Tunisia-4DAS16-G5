@@ -20,10 +20,10 @@ public interface BuildingClient {
     record GraphQlResponse(Data data, List<Map<String, Object>> errors) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Data(BuildingDto buildingById, List<MeterDto> metersByBuilding) {}
+    record Data(BuildingDto buildingById, List<MeterDto> metersByBuilding, List<BuildingDto> buildings) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record BuildingDto(String id, String code, String status) {}
+    record BuildingDto(String id, String code, String status, String type, String tariffCategory) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record MeterDto(String meterRef, String status, Double initialIndexM3, String installedAt) {}
