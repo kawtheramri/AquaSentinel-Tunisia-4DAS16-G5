@@ -18,6 +18,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,26 +127,73 @@ class WaterMeasurementServiceTest {
         verify(measurementRepo, never()).save(any());
     }
 
+    // 3 releves : 100 -> 150 -> 180, avec un index initial de 90
+    private List<WaterMeasurement> troisReleves() {
+        LocalDateTime date = LocalDateTime.of(2026, 11, 1, 8, 0);
+        List<WaterMeasurement> list = new ArrayList<>();
+        String[][] values = {{"100", "10"}, {"150", "50"}, {"180", "30"}};
+        for (int i = 0; i < values.length; i++) {
+            WaterMeasurement m = newMeasurement(values[i][0], date.plusDays(i));
+            m.setId(i + 1L);
+            m.setStatus(MeasureStatus.VALID);
+            m.setConsumptionM3(new BigDecimal(values[i][1]));
+            list.add(m);
+        }
+        when(measurementRepo.findByMeterRefAndStatusInOrderByMeasuredAtAsc(eq("CPT-001"), anyList())).thenReturn(list);
+        return list;
+    }
+
+    private MeasurementCorrection correction(String index) {
+        MeasurementCorrection correction = new MeasurementCorrection();
+        correction.setNewIndexM3(new BigDecimal(index));
+        correction.setReason("Erreur de saisie");
+        return correction;
+    }
+
     @Test
-    void addCorrection_changeIndexEtStatutCorrected() {
-        LocalDateTime date = LocalDateTime.of(2026, 11, 2, 8, 0);
-        WaterMeasurement measurement = newMeasurement("150.000", date);
-        measurement.setId(5L);
-        measurement.setStatus(MeasureStatus.VALID);
-        when(measurementRepo.findById(5L)).thenReturn(Optional.of(measurement));
-        when(measurementRepo.findFirstByMeterRefAndMeasuredAtBeforeOrderByMeasuredAtDesc("CPT-001", date))
-                .thenReturn(Optional.of(newMeasurement("100.000", date.minusDays(1))));
+    void addCorrection_recalculeAussiLeReleveSuivant() {
+        List<WaterMeasurement> list = troisReleves();
+        when(measurementRepo.findById(2L)).thenReturn(Optional.of(list.get(1)));
         when(correctionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
 
-        MeasurementCorrection correction = new MeasurementCorrection();
-        correction.setNewIndexM3(new BigDecimal("110.000"));
-        correction.setReason("Erreur de saisie");
+        MeasurementCorrection saved = service.addCorrection(2L, correction("110"));
 
-        MeasurementCorrection saved = service.addCorrection(5L, correction);
+        assertEquals(new BigDecimal("150"), saved.getOldIndexM3());
+        assertEquals(MeasureStatus.CORRECTED, list.get(1).getStatus());
+        assertEquals(new BigDecimal("110"), list.get(1).getIndexM3());
+        assertEquals(new BigDecimal("10"), list.get(1).getConsumptionM3());
+        assertEquals(new BigDecimal("70"), list.get(2).getConsumptionM3());
+    }
 
-        assertEquals(0, new BigDecimal("150.000").compareTo(saved.getOldIndexM3()));
-        assertEquals(MeasureStatus.CORRECTED, measurement.getStatus());
-        assertEquals(0, new BigDecimal("110.000").compareTo(measurement.getIndexM3()));
-        assertEquals(0, new BigDecimal("10.000").compareTo(measurement.getConsumptionM3()));
+    @Test
+    void addCorrection_premierReleve_gardeIndexInitial() {
+        List<WaterMeasurement> list = troisReleves();
+        when(measurementRepo.findById(1L)).thenReturn(Optional.of(list.get(0)));
+
+        service.addCorrection(1L, correction("95"));
+
+        assertEquals(new BigDecimal("5"), list.get(0).getConsumptionM3());
+        assertEquals(new BigDecimal("55"), list.get(1).getConsumptionM3());
+    }
+
+    @Test
+    void addCorrection_plusGrandQueLeSuivant_refuse() {
+        List<WaterMeasurement> list = troisReleves();
+        when(measurementRepo.findById(2L)).thenReturn(Optional.of(list.get(1)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.addCorrection(2L, correction("200")));
+        verify(correctionRepo, never()).save(any());
+    }
+
+    @Test
+    void delete_reporteLaConsommationSurLeSuivant() {
+        List<WaterMeasurement> list = troisReleves();
+        WaterMeasurement middle = list.get(1);
+        when(measurementRepo.findById(2L)).thenReturn(Optional.of(middle));
+        doAnswer(i -> list.remove(middle)).when(measurementRepo).delete(middle);
+
+        service.delete(2L);
+
+        assertEquals(new BigDecimal("80"), list.get(1).getConsumptionM3());
     }
 }

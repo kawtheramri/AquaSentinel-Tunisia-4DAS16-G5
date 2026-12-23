@@ -103,33 +103,45 @@ public class WaterMeasurementService {
                 meterRef, List.of(MeasureStatus.VALID, MeasureStatus.CORRECTED));
     }
 
+    @Transactional
     public WaterMeasurement update(Long id, WaterMeasurement data) {
         WaterMeasurement m = findById(id);
+        String oldMeterRef = m.getMeterRef();
         boolean keyChanged = !m.getMeterRef().equals(data.getMeterRef())
                 || !m.getMeasuredAt().equals(data.getMeasuredAt());
         if (keyChanged && measurementRepo.existsByMeterRefAndMeasuredAt(data.getMeterRef(), data.getMeasuredAt())) {
             throw new ConflictException("Un relevé existe déjà pour le compteur " + data.getMeterRef()
                     + " à " + data.getMeasuredAt());
         }
+        BigDecimal oldStart = startIndex(oldMeterRef);
+        BigDecimal newStart = startIndex(data.getMeterRef());
+
         m.setBuildingId(data.getBuildingId());
         m.setMeterRef(data.getMeterRef());
         m.setIndexM3(data.getIndexM3());
         m.setMeasuredAt(data.getMeasuredAt());
         m.setSource(data.getSource());
         m.setRecordedBy(data.getRecordedBy());
-        m.setConsumptionM3(calculateConsumption(m));
+        recalculate(m.getMeterRef(), newStart);
+        if (!oldMeterRef.equals(m.getMeterRef())) {
+            recalculate(oldMeterRef, oldStart);
+        }
         return measurementRepo.save(m);
     }
 
+    @Transactional
     public void delete(Long id) {
         WaterMeasurement m = findById(id);   // 404 si inexistant
+        BigDecimal start = startIndex(m.getMeterRef());
         measurementRepo.delete(m);           // les corrections sont supprimées en cascade
+        recalculate(m.getMeterRef(), start);
     }
 
     // ---------- Corrections ----------
     @Transactional
     public MeasurementCorrection addCorrection(Long measurementId, MeasurementCorrection correction) {
         WaterMeasurement m = findById(measurementId);
+        BigDecimal start = startIndex(m.getMeterRef());
 
         correction.setId(null);
         correction.setMeasurement(m);
@@ -137,8 +149,8 @@ public class WaterMeasurementService {
         correction.setCorrectedAt(LocalDateTime.now());
 
         m.setIndexM3(correction.getNewIndexM3());
-        m.setConsumptionM3(calculateConsumption(m));
         m.setStatus(MeasureStatus.CORRECTED);
+        recalculate(m.getMeterRef(), start);
         m.getCorrections().add(correction);
 
         return correctionRepo.save(correction);
@@ -149,18 +161,32 @@ public class WaterMeasurementService {
         return correctionRepo.findByMeasurementIdOrderByCorrectedAtDesc(measurementId);
     }
 
-    // consommation = index actuel - index du relevé précédent du même compteur
-    private BigDecimal calculateConsumption(WaterMeasurement m) {
-        Optional<WaterMeasurement> previous = measurementRepo
-                .findFirstByMeterRefAndMeasuredAtBeforeOrderByMeasuredAtDesc(m.getMeterRef(), m.getMeasuredAt());
-        if (previous.isEmpty()) {
-            return BigDecimal.ZERO;
+    // index de départ du compteur = index du premier relevé - sa consommation (null si aucun relevé exploitable)
+    private BigDecimal startIndex(String meterRef) {
+        List<WaterMeasurement> usable = usableReadings(meterRef);
+        if (usable.isEmpty()) {
+            return null;
         }
-        BigDecimal consumption = m.getIndexM3().subtract(previous.get().getIndexM3());
-        if (consumption.signum() < 0) {
-            throw new IllegalArgumentException("L'index ne peut pas être inférieur au relevé précédent ("
-                    + previous.get().getIndexM3() + " m3)");
+        WaterMeasurement first = usable.get(0);
+        return first.getConsumptionM3() == null ? first.getIndexM3() : first.getIndexM3().subtract(first.getConsumptionM3());
+    }
+
+    // un changement sur un relevé change aussi la consommation du suivant : on recalcule tout le compteur
+    private void recalculate(String meterRef, BigDecimal startIndex) {
+        BigDecimal previous = startIndex;
+        for (WaterMeasurement m : usableReadings(meterRef)) {
+            BigDecimal consumption = previous == null ? BigDecimal.ZERO : m.getIndexM3().subtract(previous);
+            if (consumption.signum() < 0) {
+                throw new IllegalArgumentException("Index incohérent : le relevé du " + m.getMeasuredAt() + " ("
+                        + m.getIndexM3() + " m3) serait inférieur au précédent (" + previous + " m3)");
+            }
+            m.setConsumptionM3(consumption);
+            previous = m.getIndexM3();
         }
-        return consumption;
+    }
+
+    private List<WaterMeasurement> usableReadings(String meterRef) {
+        return measurementRepo.findByMeterRefAndStatusInOrderByMeasuredAtAsc(
+                meterRef, List.of(MeasureStatus.VALID, MeasureStatus.CORRECTED));
     }
 }
