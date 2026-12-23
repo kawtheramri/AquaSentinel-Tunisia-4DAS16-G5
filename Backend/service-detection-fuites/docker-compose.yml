@@ -78,6 +78,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      leak-detection-1:
+        condition: service_healthy
 
 networks:
   aquasentinel-net:
