@@ -1,0 +1,89 @@
+name: aquasentinel-leak
+
+services:
+  # 1. La base de donnees
+  mongo-leak:
+    image: mongo:7.0
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_leak_data:/data/db
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # 2. Le broker de messages
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_leak_data:/var/lib/rabbitmq
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # 3. Le microservice, instance 1
+  leak-detection-1:
+    image: kawtherrrr/service-detection-fuites:1.0
+    ports:
+      - "8084:8084"
+    environment: &leak-env
+      SERVER_PORT: "8084"
+      MONGO_URI: mongodb://mongo-leak:27017/leak_db
+      RABBIT_HOST: rabbitmq
+      EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - leak1_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mongo-leak:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # 4. Le microservice, instance 2
+  leak-detection-2:
+    image: kawtherrrr/service-detection-fuites:1.0
+    ports:
+      - "8094:8094"
+    environment:
+      <<: *leak-env
+      SERVER_PORT: "8094"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - leak2_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mongo-leak:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+
+volumes:
+  mongo_leak_data:
+  rabbitmq_leak_data:
+  leak1_logs:
+  leak2_logs:
