@@ -13,4 +13,6 @@ public interface ConsumptionSummaryRepository extends JpaRepository<ConsumptionS
     List<ConsumptionSummary> findByBuildingIdOrderByPeriodStartDesc(Long buildingId);
 
     Optional<ConsumptionSummary> findByBuildingIdAndPeriodTypeAndPeriodStart(Long buildingId, PeriodType periodType, LocalDate periodStart);
+
+    void deleteByBuildingId(Long buildingId);
 }

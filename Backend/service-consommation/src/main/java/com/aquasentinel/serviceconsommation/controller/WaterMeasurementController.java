@@ -2,6 +2,7 @@ package com.aquasentinel.serviceconsommation.controller;
 
 import com.aquasentinel.serviceconsommation.entity.MeasurementCorrection;
 import com.aquasentinel.serviceconsommation.entity.WaterMeasurement;
+import com.aquasentinel.serviceconsommation.service.SilentMeterService;
 import com.aquasentinel.serviceconsommation.service.WaterMeasurementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class WaterMeasurementController {
 
     private final WaterMeasurementService service;
+    private final SilentMeterService silentMeterService;
 
     @Operation(summary = "Liste des releves (filtre par batiment possible)")
     @GetMapping
@@ -42,6 +44,15 @@ public class WaterMeasurementController {
     @GetMapping("/meters/{meterRef}/last")
     public Map<String, Object> lastIndex(@PathVariable String meterRef) {
         return service.lastIndex(meterRef);
+    }
+
+    // M2
+    @Operation(summary = "Compteurs actifs sans releve depuis N jours (appelle Building et Maintenance)")
+    @ApiResponse(responseCode = "200", description = "Liste des compteurs silencieux")
+    @ApiResponse(responseCode = "503", description = "Building indisponible")
+    @GetMapping("/silent-meters")
+    public SilentMeterService.Result silentMeters(@RequestParam(defaultValue = "7") int days) {
+        return silentMeterService.findSilentMeters(days);
     }
 
     @Operation(summary = "Enregistrer un releve (verifie dans Building, publie measurement.recorded)")

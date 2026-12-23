@@ -1,7 +1,34 @@
+# Water Consumption : base PostgreSQL + RabbitMQ + 2 instances du service
+# tout lancer          : docker compose up -d --build
+# RabbitMQ seulement   : docker compose up -d rabbitmq   (services lances avec mvnw)
+# Eureka et la Gateway tournent sur la machine hote
 services:
+
+  # 1. base de donnees
+  water-db:
+    image: postgres:16-alpine
+    container_name: water-db
+    environment:
+      POSTGRES_DB: water_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5434:5432"          # 5433 est deja pris par Backend/docker-compose.yml
+    volumes:
+      - water_db_data:/var/lib/postgresql/data
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d water_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 2. broker de messages
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: aquasentinel-rabbitmq
+    hostname: rabbitmq       # nom fixe, sinon les files ne sont pas retrouvees dans le volume
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
@@ -10,6 +37,71 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # 3. le microservice, instance 1
+  service-consommation-1:
+    build: .
+    image: yasminemaatougui/service-consommation:1.0
+    container_name: service-consommation-1
+    ports:
+      - "8083:8083"
+    environment: &water-env
+      SERVER_PORT: "8083"
+      DB_URL: jdbc:postgresql://water-db:5432/water_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      RABBIT_HOST: rabbitmq
+      EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
+      # adresse donnee a Eureka : la Gateway (sur l'hote) passe par le port publie sur localhost
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_HOSTNAME:-localhost}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
+      TZ: Africa/Tunis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - water1_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      water-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # 4. le microservice, instance 2 (load balancing)
+  service-consommation-2:
+    image: yasminemaatougui/service-consommation:1.0
+    container_name: service-consommation-2
+    ports:
+      - "8093:8093"
+    environment:
+      <<: *water-env
+      SERVER_PORT: "8093"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - water2_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      service-consommation-1:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+    name: aquasentinel-net
 
 volumes:
+  water_db_data:
   rabbitmq_data:
+  water1_logs:
+  water2_logs:

@@ -2,7 +2,9 @@ package com.aquasentinel.serviceconsommation.controller;
 
 import com.aquasentinel.serviceconsommation.entity.ConsumptionSummary;
 import com.aquasentinel.serviceconsommation.entity.PeriodType;
+import com.aquasentinel.serviceconsommation.service.BillEstimateService;
 import com.aquasentinel.serviceconsommation.service.ConsumptionSummaryService;
+import com.aquasentinel.serviceconsommation.service.LeakShareService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +23,8 @@ import java.util.List;
 public class ConsumptionSummaryController {
 
     private final ConsumptionSummaryService service;
+    private final LeakShareService leakShareService;
+    private final BillEstimateService billEstimateService;
 
     @Operation(summary = "Liste des bilans (filtre par batiment possible)")
     @GetMapping
@@ -43,6 +47,28 @@ public class ConsumptionSummaryController {
                                       @RequestParam PeriodType periodType,
                                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodStart) {
         return service.compute(buildingId, periodType, periodStart);
+    }
+
+    // S2
+    @Operation(summary = "Part des fuites dans un bilan (appelle Leak Detection)")
+    @ApiResponse(responseCode = "200", description = "Volume perdu et consommation nette")
+    @ApiResponse(responseCode = "404", description = "Bilan introuvable")
+    @ApiResponse(responseCode = "503", description = "Leak Detection indisponible")
+    @GetMapping("/{id}/leak-share")
+    public LeakShareService.Result leakShare(@PathVariable Long id) {
+        return leakShareService.leakShare(id);
+    }
+
+    // M1, ex : GET /api/summaries/bill-estimate?buildingId=1&month=2026-12-01
+    @Operation(summary = "Estimer la facture du mois (appelle Building et Billing)")
+    @ApiResponse(responseCode = "200", description = "Facture estimee")
+    @ApiResponse(responseCode = "404", description = "Batiment introuvable")
+    @ApiResponse(responseCode = "422", description = "Aucun releve ou aucun plan tarifaire actif")
+    @ApiResponse(responseCode = "503", description = "Building ou Billing indisponible")
+    @GetMapping("/bill-estimate")
+    public BillEstimateService.Result billEstimate(@RequestParam Long buildingId,
+                                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate month) {
+        return billEstimateService.estimate(buildingId, month);
     }
 
     @Operation(summary = "Supprimer un bilan")
