@@ -14,8 +14,8 @@ public interface WaterMeasurementRepository extends JpaRepository<WaterMeasureme
 
     boolean existsByMeterRefAndMeasuredAt(String meterRef, LocalDateTime measuredAt);
 
-    // dernier relevé du même compteur avant cette date (pour calculer la consommation)
-    Optional<WaterMeasurement> findFirstByMeterRefAndMeasuredAtBeforeOrderByMeasuredAtDesc(String meterRef, LocalDateTime measuredAt);
+    // releves exploitables d'un compteur dans l'ordre (pour recalculer les consommations)
+    List<WaterMeasurement> findByMeterRefAndStatusInOrderByMeasuredAtAsc(String meterRef, List<MeasureStatus> statuses);
 
     List<WaterMeasurement> findByBuildingIdAndMeasuredAtBetween(Long buildingId, LocalDateTime start, LocalDateTime end);
 
