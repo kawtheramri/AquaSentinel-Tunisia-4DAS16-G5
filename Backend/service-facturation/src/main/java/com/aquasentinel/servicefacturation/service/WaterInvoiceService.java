@@ -18,11 +18,14 @@ public class WaterInvoiceService {
 
     private final WaterInvoiceRepository repository;
     private final TariffPlanRepository planRepository;
+    private final com.aquasentinel.servicefacturation.repository.LeakHoldRepository leakHolds;
 
     public WaterInvoiceService(WaterInvoiceRepository repository,
-                               TariffPlanRepository planRepository) {
+                               TariffPlanRepository planRepository,
+                               com.aquasentinel.servicefacturation.repository.LeakHoldRepository leakHolds) {
         this.repository = repository;
         this.planRepository = planRepository;
+        this.leakHolds = leakHolds;
     }
 
     public List<WaterInvoice> findAll(Long buildingId, InvoiceStatus status) {
@@ -62,6 +65,7 @@ public class WaterInvoiceService {
     @Transactional
     public WaterInvoice update(Long id, WaterInvoice data) {
         WaterInvoice invoice = findById(id);
+        checkNotBlocked(data.getBuildingId(), data.getStatus());
         invoice.setInvoiceNumber(data.getInvoiceNumber());
         invoice.setBuildingId(data.getBuildingId());
         invoice.setTariffPlan(resolvePlan(data.getTariffPlan()));
@@ -99,6 +103,7 @@ public class WaterInvoiceService {
     @Transactional
     public WaterInvoice updateStatus(Long id, InvoiceStatus status) {
         WaterInvoice invoice = findById(id);
+        checkNotBlocked(invoice.getBuildingId(), status);
         invoice.setStatus(status);
         return repository.save(invoice);
     }
@@ -106,6 +111,13 @@ public class WaterInvoiceService {
     @Transactional
     public void delete(Long id) {
         repository.delete(findById(id));
+    }
+
+    private void checkNotBlocked(Long buildingId, InvoiceStatus target) {
+        if ((target == InvoiceStatus.FINAL || target == InvoiceStatus.PAID)
+                && leakHolds.existsByBuildingIdAndResolvedAtIsNull(buildingId)) {
+            throw new IllegalArgumentException("Fuite en cours sur ce bâtiment : finalisation bloquée");
+        }
     }
 
     private TariffPlan resolvePlan(TariffPlan ref) {

@@ -30,4 +30,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Données invalides : " + ex.getMessage()));
     }
+
+    // Service distant en panne ou en erreur (circuit breaker sans fallback)
+    @ExceptionHandler(org.springframework.cloud.client.circuitbreaker.NoFallbackAvailableException.class)
+    public ResponseEntity<Map<String, String>> handleRemote(Exception ex) {
+        String cause = ex.getCause() == null ? ex.getMessage() : ex.getCause().getMessage();
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Service distant indisponible : " + cause));
+    }
 }

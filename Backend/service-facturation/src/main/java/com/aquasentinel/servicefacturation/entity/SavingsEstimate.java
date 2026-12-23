@@ -24,6 +24,10 @@ public class SavingsEstimate {
     @JsonIgnore
     private WaterInvoice invoice;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estimate_type", length = 20)
+    private com.aquasentinel.servicefacturation.enums.EstimateType type;
+
     // Références logiques vers d'autres microservices (pas de clé étrangère)
     @Column(name = "maintenance_request_id")
     private Long maintenanceRequestId;
