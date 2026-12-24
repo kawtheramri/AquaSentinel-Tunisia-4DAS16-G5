@@ -1,0 +1,43 @@
+name: aquasentinel-eureka
+
+services:
+  eureka-1:
+    build: .
+    image: kawtherrrr/serveur-eureka:1.0
+    hostname: eureka-1
+    ports:
+      - "8761:8761"
+    environment:
+      SPRING_PROFILES_ACTIVE: peer1
+      SERVER_PORT: "8761"
+      EUREKA_HOSTNAME: eureka-1
+      EUREKA_PEER_URL: http://eureka-2:8762/eureka/
+    volumes:
+      - eureka1_logs:/app/logs
+    networks:
+      - aquasentinel-net
+
+  eureka-2:
+    image: kawtherrrr/serveur-eureka:1.0
+    hostname: eureka-2
+    ports:
+      - "8762:8762"
+    environment:
+      SPRING_PROFILES_ACTIVE: peer2
+      SERVER_PORT: "8762"
+      EUREKA_HOSTNAME: eureka-2
+      EUREKA_PEER_URL: http://eureka-1:8761/eureka/
+    volumes:
+      - eureka2_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      eureka-1:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+
+volumes:
+  eureka1_logs:
+  eureka2_logs:
