@@ -17,5 +17,5 @@ USER app
 EXPOSE 8087
 VOLUME /app/logs
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
-  CMD curl -fs http://localhost:8087/actuator/health || exit 1
+  CMD curl -fs -H "X-Gateway-Secret: aquasentinel-gateway-2026" http://localhost:8087/actuator/health || exit 1
 ENTRYPOINT ["java","-jar","app.jar","--logging.file.name=/app/logs/billing.log"]
