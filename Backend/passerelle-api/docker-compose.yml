@@ -1,0 +1,25 @@
+name: aquasentinel-gateway
+
+services:
+  gateway:
+    build: .
+    image: kawtherrrr/passerelle-api:1.0
+    hostname: gateway
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      SERVER_PORT: "8080"
+      EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - gateway_logs:/app/logs
+    networks:
+      - aquasentinel-net
+
+networks:
+  aquasentinel-net:
+
+volumes:
+  gateway_logs:

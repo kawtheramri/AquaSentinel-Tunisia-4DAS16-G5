@@ -45,7 +45,7 @@ services:
       RABBIT_HOST: rabbitmq
       EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
       EUREKA_INSTANCE_PREFERIPADDRESS: "false"
-      EUREKA_INSTANCE_HOSTNAME: localhost
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_HOSTNAME:-host.docker.internal}
       GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
     extra_hosts:
       - "host.docker.internal:host-gateway"
