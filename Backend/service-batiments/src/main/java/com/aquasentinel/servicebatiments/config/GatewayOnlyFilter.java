@@ -21,6 +21,12 @@ public class GatewayOnlyFilter extends OncePerRequestFilter {
     @Value("${gateway.security.secret:aquasentinel-gateway-2026}")
     private String expectedSecret;
 
+    // /actuator est libre : le healthcheck Docker n'envoie pas le secret
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getRequestURI().startsWith("/actuator");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
