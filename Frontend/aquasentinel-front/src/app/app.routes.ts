@@ -39,6 +39,10 @@ export const routes: Routes = [
         data: { title: 'Interventions' }
       },
       {
+        path: 'batiments',
+        loadChildren: () => import('./features/batiments/routes').then((m) => m.routes)
+      },
+      {
         path: 'components',
         loadChildren: () => import('./views/components/routes').then((m) => m.routes)
       },
