@@ -1,0 +1,25 @@
+﻿{
+    "technicien_charge":  {
+                              "id":  1,
+                              "nom":  "Ali Ben Youssef"
+                          },
+    "technicien_absent":  {
+                              "id":  2,
+                              "nom":  "Sami Trabelsi"
+                          },
+    "batiments":  [
+                      "1",
+                      "1",
+                      "1"
+                  ],
+    "piece_stock_zero":  {
+                             "id":  3,
+                             "reference":  "TUY-PE32"
+                         },
+    "piece_bon_stock":  {
+                            "id":  5,
+                            "reference":  "PIPE-20"
+                        },
+    "fuite_verified":  "6b206f2ba6814c13a48099e4",
+    "fuite_new":  null
+}
