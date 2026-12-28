@@ -1,0 +1,100 @@
+name: aquasentinel-parts
+
+services:
+  # 1. Base MySQL (port hote 3309 : 3307 est utilise par Backend/docker-compose.yml)
+  mysql-parts:
+    image: mysql:8.0
+    container_name: parts-db
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: parts_db
+    ports:
+      - "3309:3306"
+    volumes:
+      - parts_mysql_data:/var/lib/mysql
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # 2. Broker de messages (interne, evite le conflit de port avec les autres services)
+  rabbitmq-parts:
+    image: rabbitmq:3.13-management
+    container_name: parts-rabbitmq
+    expose:
+      - "5672"
+    volumes:
+      - parts_rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # 3. Le microservice, instance 1 (poids 3 dans le load balancing pondere)
+  service-pieces-rechange-1:
+    build: .
+    image: aquasentinel/service-pieces-rechange:1.0
+    container_name: service-pieces-rechange-1
+    ports:
+      - "8086:8086"
+    environment: &parts-env
+      SERVER_PORT: "8086"
+      DB_URL: jdbc:mysql://mysql-parts:3306/parts_db?createDatabaseIfNotExist=true
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBIT_HOST: rabbitmq-parts
+      EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: localhost
+      EUREKA_INSTANCE_METADATA_MAP_WEIGHT: "3"
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
+      APP_MESSAGING_ENABLED: ${APP_MESSAGING_ENABLED:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - parts1_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mysql-parts:
+        condition: service_healthy
+      rabbitmq-parts:
+        condition: service_healthy
+
+  # 4. Le microservice, instance 2 (poids 1, port 8096)
+  service-pieces-rechange-2:
+    image: aquasentinel/service-pieces-rechange:1.0
+    container_name: service-pieces-rechange-2
+    ports:
+      - "8096:8096"
+    environment:
+      <<: *parts-env
+      SERVER_PORT: "8096"
+      EUREKA_INSTANCE_METADATA_MAP_WEIGHT: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - parts2_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      service-pieces-rechange-1:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+    name: aquasentinel-net
+
+volumes:
+  parts_mysql_data:
+  parts_rabbitmq_data:
+  parts1_logs:
+  parts2_logs:
