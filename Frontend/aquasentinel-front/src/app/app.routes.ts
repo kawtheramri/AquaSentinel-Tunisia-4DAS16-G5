@@ -44,6 +44,11 @@ export const routes: Routes = [
       },
       { path: 'facturation', loadComponent: () => import('./features/facturation/facturation.component').then(m => m.FacturationComponent), data: { title: 'Facturation' } },
       {
+        path: 'pieces',
+        loadComponent: () => import('./features/pieces/pieces.component').then(m => m.PiecesComponent),
+        data: { title: 'Pièces de rechange' }
+      },
+      {
         path: 'components',
         loadChildren: () => import('./views/components/routes').then((m) => m.routes)
       },
