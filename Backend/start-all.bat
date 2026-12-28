@@ -8,6 +8,8 @@ REM  Utilise le Maven Wrapper (mvnw.cmd) : Maven n'a pas besoin d'etre installe
 REM ============================================================
 
 set "ROOT=%~dp0"
+set "DB_HOST=localhost"
+set "DB_PORT=3307"
 set "EUREKA_PORT=8761"
 REM  EUREKA_PEERS=0 : une seule instance Eureka (8761)
 REM  EUREKA_PEERS=1 : deux instances repliquees (peer1 8761 + peer2 8762)

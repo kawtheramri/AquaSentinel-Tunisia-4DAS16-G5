@@ -7,7 +7,7 @@ spring:
   application:
     name: service-utilisateurs
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3307/utilisateurs_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false}
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/utilisateurs_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
