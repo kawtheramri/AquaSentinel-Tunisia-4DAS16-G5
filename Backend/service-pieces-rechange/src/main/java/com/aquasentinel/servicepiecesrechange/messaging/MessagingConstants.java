@@ -9,6 +9,10 @@ public final class MessagingConstants {
     public static final String Q_LEAK_DETECTED = "spareparts.leak.detected.q";
     public static final String Q_MAINTENANCE_STATUS = "spareparts.maintenance.status.q";
 
+    // audit : copie de tous les evenements spareparts.* emis (demonstration / supervision)
+    public static final String Q_AUDIT = "spareparts.audit";
+    public static final String RK_AUDIT = "spareparts.#";
+
     // routing keys consumed
     public static final String RK_LEAK_DETECTED = "leak.detected";
     public static final String RK_MAINTENANCE_STATUS_CHANGED = "maintenance.status.changed";

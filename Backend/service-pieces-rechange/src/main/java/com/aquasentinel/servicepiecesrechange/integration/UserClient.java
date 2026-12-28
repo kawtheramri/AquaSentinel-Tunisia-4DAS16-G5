@@ -1,6 +1,7 @@
 package com.aquasentinel.servicepiecesrechange.integration;
 
 import com.aquasentinel.servicepiecesrechange.integration.dto.UserDto;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
+@CircuitBreaker(name = "partsIntegration")
 public class UserClient {
 
     private final WebClient webClient;

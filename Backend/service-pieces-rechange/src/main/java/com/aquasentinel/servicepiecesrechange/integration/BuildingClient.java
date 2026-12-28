@@ -2,6 +2,7 @@ package com.aquasentinel.servicepiecesrechange.integration;
 
 import com.aquasentinel.servicepiecesrechange.exception.NotFoundException;
 import com.aquasentinel.servicepiecesrechange.integration.dto.BuildingDto;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.util.Map;
 
 @Component
+@CircuitBreaker(name = "partsIntegration")
 public class BuildingClient {
 
     private final WebClient webClient;

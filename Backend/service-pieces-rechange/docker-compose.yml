@@ -41,7 +41,7 @@ services:
   # 3. Le microservice, instance 1 (poids 3 dans le load balancing pondere)
   service-pieces-rechange-1:
     build: .
-    image: aquasentinel/service-pieces-rechange:1.0
+    image: ${PARTS_IMAGE:-balkiss123/service-pieces-rechange:1.0}
     container_name: service-pieces-rechange-1
     ports:
       - "8086:8086"
@@ -53,10 +53,11 @@ services:
       RABBIT_HOST: rabbitmq-parts
       EUREKA_URL: http://host.docker.internal:8761/eureka,http://host.docker.internal:8762/eureka
       EUREKA_INSTANCE_PREFERIPADDRESS: "false"
-      EUREKA_INSTANCE_HOSTNAME: localhost
+      # EUREKA_HOSTNAME=host.docker.internal si la Gateway tourne aussi dans Docker
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_HOSTNAME:-localhost}
       EUREKA_INSTANCE_METADATA_MAP_WEIGHT: "3"
       GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
-      APP_MESSAGING_ENABLED: ${APP_MESSAGING_ENABLED:-false}
+      APP_MESSAGING_ENABLED: ${APP_MESSAGING_ENABLED:-true}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -71,7 +72,7 @@ services:
 
   # 4. Le microservice, instance 2 (poids 1, port 8096)
   service-pieces-rechange-2:
-    image: aquasentinel/service-pieces-rechange:1.0
+    image: ${PARTS_IMAGE:-balkiss123/service-pieces-rechange:1.0}
     container_name: service-pieces-rechange-2
     ports:
       - "8096:8096"
