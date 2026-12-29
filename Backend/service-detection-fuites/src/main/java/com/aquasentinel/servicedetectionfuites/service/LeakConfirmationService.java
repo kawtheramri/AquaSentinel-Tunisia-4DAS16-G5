@@ -19,7 +19,7 @@ public class LeakConfirmationService {
     private final LeakStatusHistoryRepository historyRepo;
     private final LeakEventPublisher publisher;
 
-    /** A2 : confirme la fuite (NEW -> VERIFIED) puis publie leak.confirmed pour Maintenance. */
+    /** A2 : confirme la fuite (NEW -> VERIFIED) puis publie leak.confirmed et leak.alert.confirmed. */
     public LeakDetection confirm(LeakDetection l, String reason) {
         if (l.getStatus() == DetectionStatus.NEW) {
             l.verify();
@@ -32,7 +32,8 @@ public class LeakConfirmationService {
                     .reason("Confirmation (A2) : " + reason)
                     .build());
         }
-        publisher.publishConfirmed(l, reason);
+        publisher.publishConfirmed(l, reason);        // Facturation
+        publisher.publishAlertConfirmed(l, reason);   // Interventions
         return l;
     }
 }

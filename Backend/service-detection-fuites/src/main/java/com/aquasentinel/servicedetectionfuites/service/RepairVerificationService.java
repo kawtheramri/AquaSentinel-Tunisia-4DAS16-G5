@@ -105,7 +105,7 @@ public class RepairVerificationService {
             history(leak, leak.getStatus(), "Réparation inefficace : anomalie persistante, risque "
                     + before + " -> " + leak.getRiskLevel() + " (A3)");
             close(w, RepairWatch.FAILED);
-            confirmationService.confirm(leak, "REPARATION_INEFFICACE");
+            confirmationService.confirm(leak, LeakEventPublisher.REPAIR_FAILED);
             return "REPARATION_INEFFICACE";
         }
 

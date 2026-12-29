@@ -27,7 +27,7 @@ public class LeakConfirmController {
     private final LeakConfirmationService confirmationService;
 
     @Operation(summary = "Confirmer une fuite",
-            description = "Passe la fuite de NEW à VERIFIED, puis publie leak.confirmed dans RabbitMQ (traitement asynchrone).")
+            description = "Passe la fuite de NEW à VERIFIED, puis publie leak.confirmed (Facturation) et leak.alert.confirmed (Interventions) dans RabbitMQ (traitement asynchrone).")
     @ApiResponse(responseCode = "202", description = "Confirmation acceptée, événement publié",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value =
                     "{\"leakId\": \"6b33cd40f45af14c8bb5580e\", \"status\": \"VERIFIED\", \"riskLevel\": \"HIGH\", \"event\": \"leak.confirmed publié vers Maintenance\"}")))

@@ -3,6 +3,7 @@ package com.aquasentinel.servicedetectionfuites.messaging;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 public final class Events {
 
@@ -31,6 +32,10 @@ public final class Events {
                                      String riskLevel, String priority, LocalDateTime slaDeadline,
                                      Double estimatedLossM3Day, Double estimatedDailyCostTnd,
                                      String probableCause, String reason, LocalDateTime occurredAt) {}
+
+    /** Publié par A2 pour service-interventions : mêmes champs que sa classe event.LeakAlertConfirmed. */
+    public record LeakAlertConfirmedEvent(UUID eventId, String leakDetectionId, Long buildingId,
+                                          String severity, Double estimatedLossM3Day) {}
 
     /** Publié par A3 : pour que Billing calcule les économies. */
     public record LeakResolvedEvent(String eventId, String eventType, String leakId, Long buildingId,
