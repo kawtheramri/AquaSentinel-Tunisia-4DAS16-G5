@@ -42,6 +42,7 @@ Encadrant : **Mr Ghassen Hamouda**
 13. [Organisation du travail](#13-organisation-du-travail)
 14. [Observabilité et déploiement Docker](#14-observabilité-et-déploiement-docker)
 15. [Avancement](#15-avancement)
+16. [Écarts par rapport à la Validation 1](#16-écarts-par-rapport-à-la-validation-1)
 
 ---
 
@@ -279,7 +280,7 @@ Les services publient sur l'exchange `aquasentinel.events` (type topic). L'émet
 
 ## 8. Sécurité – Keycloak
 
-Keycloak 26 gère les comptes et délivre un jeton **JWT** valable 10 minutes. Le realm `aquasentinel` est importé depuis `Backend/keycloak/realm-aquasentinel.json`. La Gateway et les sept microservices vérifient le jeton (`SecurityConfig.java`).
+Keycloak 26 gère les comptes et délivre un jeton **JWT** valable 10 minutes. Le realm `aquasentinel` est importé depuis `Backend/keycloak/realm-aquasentinel.json` (export aussi dans `Documentation/Keycloak/`). La Gateway et les sept microservices vérifient le jeton (`SecurityConfig.java`).
 
 | Code | Signification |
 |:--:|---|
@@ -292,11 +293,28 @@ Keycloak 26 gère les comptes et délivre un jeton **JWT** valable 10 minutes. L
 | `DELETE` sur `/api/leaks/**` et `/api/rules/**` | `ADMIN` |
 | `/api/maintenance-requests/**`, `/api/parts/**`, `/api/categories/**`, `/api/reservations/**`, `/api/suppliers/**` | `ADMIN`, `TECHNICIEN` |
 | `/api/invoices/**`, `/api/tariff-plans/**`, `/api/billing/**` | `ADMIN`, `AGENT_FACTURATION` |
+| Écriture sur `/api/measurements/**` et `/api/summaries/**` (vérifiée par Water Consumption) | `ADMIN`, `GESTIONNAIRE` |
 | Autres chemins métier | Tout utilisateur connecté |
 
-Les rôles `GESTIONNAIRE` et `USER` existent aussi. Swagger, GraphiQL et les pages Actuator de base sont publics à la Gateway.
+### Comptes de test
 
-- **Front Angular** : connexion OIDC PKCE avec le bouton **Connexion Keycloak** du menu utilisateur ; `authInterceptor` ajoute le jeton aux appels.
+Mot de passe de tous les comptes : `Aqua2026!`
+
+| Compte | Rôle | Pages du front |
+|---|---|---|
+| `admin1` | `ADMIN` | Toutes |
+| `gestion1` | `GESTIONNAIRE` | Bâtiments, Consommation, Fuites |
+| `tech1` | `TECHNICIEN` | Bâtiments, Consommation (lecture), Fuites, Interventions, Pièces |
+| `factu1` | `AGENT_FACTURATION` | Bâtiments, Consommation (lecture), Fuites, Facturation |
+| `user1` | `USER` | Bâtiments, Consommation (lecture), Fuites |
+
+Pour montrer un **403** : se connecter avec `tech1`, puis ouvrir `http://localhost:4300/#/facturation`.
+
+Console Keycloak (http://localhost:8180) : `admin` / `admin`. RabbitMQ (http://localhost:15672) : `guest` / `guest`.
+
+Swagger, GraphiQL et les pages Actuator de base sont publics à la Gateway.
+
+- **Front Angular** : la page de login Keycloak s'ouvre directement (OIDC PKCE), le menu dépend du rôle ; `authInterceptor` ajoute le jeton aux appels.
 - **Entre services** : le jeton est transmis dans les appels HTTP et dans l'en-tête `Authorization` des messages RabbitMQ.
 
 ![Séquence Keycloak JWT](Documentation/Diagrams/sequence-keycloak-jwt.png)
@@ -448,6 +466,7 @@ AquaSentinel-Tunisia-4DAS16-G5/
 ├── Documentation/
 │   ├── Captures/                    Captures Eureka (S5), Gateway (S6) et Actuator
 │   ├── Postman/                     Collection Postman via la Gateway
+│   ├── Keycloak/                    Export du realm aquasentinel
 │   ├── Diagrams/                    Architecture globale, séquence JWT/Keycloak et déploiement Docker
 │   ├── Presentation/
 │   └── Dossier_Technique_AquaSentinel.docx
@@ -497,3 +516,25 @@ Tous les microservices exposent au moins `health,info,metrics` (et `passerelle-a
 | Création automatique d'une intervention après confirmation d'une fuite | ✅ |
 | CI/CD GitHub Actions (compilation, tests, images Docker) | ✅ |
 | Config Server | ⏳ À faire |
+
+---
+
+## 16. Écarts par rapport à la Validation 1
+
+Comparaison avec le dossier technique (`Documentation/Dossier_Technique_AquaSentinel.docx`).
+
+| Prévu en Validation 1 | Réalisé | Pourquoi |
+|---|---|---|
+| Config Server (port 8888) | Non réalisé, dossier `serveur-config` vide | Les variables d'environnement de `docker-compose.yml` suffisent pour configurer les services |
+| Un serveur Eureka, une instance par service | Deux serveurs Eureka, deux instances pour cinq services | Load balancing et tolérance aux pannes |
+| Gateway sur le port 8080 | Port **8090** avec Docker (8080 dans le conteneur) | Éviter les conflits avec le port 8080 du PC |
+| Rôles `CONSUMER`, `MANAGER`, `TECHNICIAN`, `ADMIN` | `USER`, `GESTIONNAIRE`, `TECHNICIEN`, `ADMIN` et `AGENT_FACTURATION` | Noms en français, et un rôle séparé pour la facturation |
+| Appels synchrones avec OpenFeign seulement | OpenFeign, plus RestClient (Maintenance) et WebClient (Spare Parts) | Choix de chaque responsable, toujours par nom Eureka |
+| `LeakDetected` crée l'intervention | `leak.alert.confirmed` crée l'intervention | Une intervention est ouverte seulement pour une fuite confirmée |
+| `PartOutOfStock` envoyé par RabbitMQ | Erreur 409 renvoyée tout de suite par Spare Parts | L'appelant doit connaître la rupture immédiatement |
+| Building en REST et GraphQL | GraphQL pour les bâtiments et compteurs | Une seule API, le client demande les champs utiles |
+| Script simulateur de compteurs | Non réalisé, relevés saisis dans le front ou avec Postman | Suffisant pour la démonstration |
+| Import CSV des bâtiments | Non réalisé | Priorité donnée à la sécurité et à la communication entre services |
+| Pas de CI/CD prévue | GitHub Actions : compilation, tests et images Docker | Vérifier chaque pull request |
+
+Le découpage en sept microservices, les bases de données et le service commun Building en GraphQL n'ont pas changé.
