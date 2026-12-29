@@ -35,7 +35,8 @@ Encadrant : **Mr Ghassen Hamouda**
 8. [Tests des API](#8-tests-des-api)
 9. [Structure du dépôt](#9-structure-du-dépôt)
 10. [Organisation du travail](#10-organisation-du-travail)
-11. [Avancement](#11-avancement)
+11. [Observabilité (Actuator), Sécurité (Keycloak) & Déploiement Docker](#11-observabilité-actuator-sécurité-keycloak--déploiement-docker)
+12. [Avancement](#12-avancement)
 
 ---
 
@@ -121,34 +122,6 @@ Pour la démonstration, les relevés de consommation sont produits par un simula
 | Serveurs Eureka | 2 serveurs répliqués : **8761** (profil `peer1`) et **8762** (profil `peer2`) |
 | Réplication | Chaque serveur s'enregistre auprès de l'autre ; les deux affichent le même registre |
 | Clients | Tous les microservices et la Gateway déclarent les deux serveurs dans `defaultZone` |
-| Instances multiples | **Building** (8081, 8091), **Water Consumption** (8083, 8093), **Leak Detection** (8084, 8094) et **Spare Parts** (8086, 8096) |
-| Identifiant d'instance | `${spring.application.name}:${server.port}` pour distinguer les instances |
-
-Configuration côté client (identique dans chaque microservice) :
-
-```properties
-eureka.client.service-url.defaultZone=http://localhost:8761/eureka,http://localhost:8762/eureka
-eureka.instance.instance-id=${spring.application.name}:${server.port}
-```
-
-### Dashboard – serveur 8761
-
-![Eureka 8761](Documentation/Captures/eureka-8761.png)
-
-### Dashboard – serveur 8762
-
-![Eureka 8762](Documentation/Captures/eureka-8762.png)
-
----
-
-
-### Configuration
-
-| Élément | Détail |
-|---|---|
-| Serveurs Eureka | 2 serveurs répliqués : **8761** (profil `peer1`) et **8762** (profil `peer2`) |
-| Réplication | Chaque serveur s'enregistre auprès de l'autre ; les deux affichent le même registre |
-| Clients | Tous les microservices déclarent les deux serveurs dans `defaultZone` |
 | Instances multiples | **Building** (8081, 8091), **Water Consumption** (8083, 8093), **Leak Detection** (8084, 8094) et **Spare Parts** (8086, 8096) |
 | Identifiant d'instance | `${spring.application.name}:${server.port}` pour distinguer les instances |
 
@@ -355,11 +328,12 @@ AquaSentinel-Tunisia-4DAS16-G5/
 │   ├── nginx/                       Répartiteur HA devant les deux instances de la Gateway
 │   ├── start-all.bat / stop-all.bat
 │   └── docker-compose.yml
-├── Frontend/                        Application Angular (à venir)
+├── Frontend/
+│   └── aquasentinel-front/          Application Angular (CoreUI, Keycloak OIDC PKCE, nginx Docker)
 ├── Documentation/
-│   ├── Captures/                    Captures Eureka (S5) et Gateway (S6)
+│   ├── Captures/                    Captures Eureka (S5), Gateway (S6) et Actuator
 │   ├── Postman/                     Collection Postman via la Gateway
-│   ├── Diagrams/                    Diagrammes d'architecture et de classes
+│   ├── Diagrams/                    Architecture globale, séquence JWT/Keycloak et déploiement Docker
 │   ├── Presentation/
 │   └── Dossier_Technique_AquaSentinel.docx
 └── README.md
@@ -376,21 +350,41 @@ AquaSentinel-Tunisia-4DAS16-G5/
 
 ---
 
-## 11. Avancement
+## 11. Observabilité (Actuator), Sécurité (Keycloak) & Déploiement Docker
+
+### Spring Boot Actuator
+Tous les microservices exposent `health,info,metrics` (et `passerelle-api` expose `health,info,metrics,gateway,circuitbreakers`). Captures sauvegardées dans `Documentation/Captures/Actuator/`.
+
+### Keycloak (OAuth2 / JWT)
+- Conteneur `keycloak:26.0` + `keycloak-db` (PostgreSQL) dans `Backend/docker-compose.yml` (port **8180**).
+- Realm `aquasentinel` importé via `Backend/keycloak/realm-aquasentinel.json` (`ADMIN`, `TECHNICIEN`, `GESTIONNAIRE`, `AGENT_FACTURATION`, `USER`).
+- `SecurityConfig.java` dans les 6 microservices (hors `service-utilisateurs`) et la Gateway : validation JWKS interne + claim `iss`, conversion `realm_access.roles` / `roles` → `ROLE_*`, coexistence `X-Gateway-Secret`.
+- Propagation du jeton JWT en synchrone (Feign / RestClient / WebClient / `TokenRelay`) et asynchrone (en-tête `Authorization` sur RabbitMQ + `TaskDecorator`).
+- Front Angular : service OIDC PKCE (`aquasentinel-front`) et `authInterceptor` non bloquants (bouton **Connexion Keycloak** dans le menu utilisateur).
+
+![Séquence Keycloak JWT](Documentation/Diagrams/sequence-keycloak-jwt.png)
+
+### Déploiement Docker Compose
+![Déploiement Docker](Documentation/Diagrams/deployment-docker.png)
+
+---
+
+## 12. Avancement
 
 | Tâche | État |
 |---|:--:|
 | Serveur Eureka fonctionnel | ✅ |
 | Deux serveurs Eureka répliqués (8761, 8762) | ✅ |
 | Tous les microservices enregistrés comme clients Eureka | ✅ |
-| Deux instances de Building, Water Consumption et Leak Detection | ✅ |
+| Deux instances des microservices les plus convoités | ✅ |
 | Service commun en GraphQL (entités, associations, CRUD) | ✅ |
 | Six microservices individuels (entités, associations, CRUD) | ✅ |
-| Projet fonctionnel sur la machine de chaque membre | ✅ |
 | API Gateway enregistrée dans Eureka, point d'accès unique | ✅ |
 | Documentation centralisée (Swagger unifié et GraphiQL) | ✅ |
 | Load balancing Random (Leak Detection) et Weighted (Spare Parts) | ✅ |
 | Circuit Breaker Resilience4j avec fallback | ✅ |
-| Accès aux services restreint au Gateway (header `X-Gateway-Secret`, 403 en direct) | ✅ |
-| Config Server, Keycloak, RabbitMQ | prévu |
-| Front-end Angular | prévu |
+| Spring Boot Actuator (`health`, `info`, `metrics`) + captures | ✅ |
+| Communication inter-services (Feign / RestClient / WebClient + RabbitMQ) | ✅ |
+| Dockerfiles, réseau partagé, volumes, `docker-compose.yml` S8 | ✅ |
+| Application Front-end Angular + Dockerfile + nginx | ✅ |
+| Keycloak (realm, JWT, rôles, `iss`, propagation sync/async, hors `service-utilisateurs`) | ✅ |
