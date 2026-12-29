@@ -4,6 +4,7 @@ import com.aquasentinel.servicedetectionfuites.client.BuildingClient;
 import com.aquasentinel.servicedetectionfuites.model.DetectionStatus;
 import com.aquasentinel.servicedetectionfuites.model.LeakDetection;
 import com.aquasentinel.servicedetectionfuites.repository.LeakDetectionRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -88,9 +89,11 @@ public class PriorityService {
                 base, open.size(), loss, pct, priority);
     }
 
+    @Schema(name = "PriorityEntry", description = "Bâtiment classé")
     public record Entry(Long buildingId, String name, String type, String city,
                         String buildingStatus, Double estimatedBaselineM3Day,
                         int openLeaks, double lossM3Day, Double lossPct, String priority) {}
 
+    @Schema(name = "PriorityResult", description = "Classement des bâtiments")
     public record Result(String status, List<Entry> ranking) {}
 }

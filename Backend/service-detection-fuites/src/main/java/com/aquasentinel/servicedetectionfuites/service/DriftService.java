@@ -3,6 +3,7 @@ package com.aquasentinel.servicedetectionfuites.service;
 import com.aquasentinel.servicedetectionfuites.client.WaterClient;
 import com.aquasentinel.servicedetectionfuites.model.DetectionStatus;
 import com.aquasentinel.servicedetectionfuites.repository.LeakDetectionRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,6 +74,7 @@ public class DriftService {
         return new Result(buildingId, "DERIVE_SUSPECTE", recentDaily, previousDaily, variation, openLeak, reco);
     }
 
+    @Schema(name = "DriftResult", description = "Analyse de dérive")
     public record Result(Long buildingId, String verdict, Double recentDailyM3,
                          Double previousDailyM3, Double variationPct,
                          boolean openLeak, String recommendation) {}

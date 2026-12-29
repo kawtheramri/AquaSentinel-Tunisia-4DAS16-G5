@@ -4,6 +4,7 @@ import com.aquasentinel.servicedetectionfuites.client.WaterClient;
 import com.aquasentinel.servicedetectionfuites.exception.ConflictException;
 import com.aquasentinel.servicedetectionfuites.model.DetectionStatus;
 import com.aquasentinel.servicedetectionfuites.model.LeakDetection;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -67,6 +68,7 @@ public class CrossCheckService {
         return new Result(leakId, verdict, daily, expected, after.size());
     }
 
+    @Schema(name = "CrossCheckResult", description = "Résultat de la contre-vérification")
     public record Result(String leakId, String verdict, Double dailyM3,
                          Double expectedM3, int measurementsUsed) {}
 }
