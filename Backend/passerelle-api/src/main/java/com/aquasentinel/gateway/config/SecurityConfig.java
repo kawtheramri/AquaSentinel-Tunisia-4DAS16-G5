@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -60,6 +61,8 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health", "/actuator/info", "/actuator/metrics", "/actuator/metrics/**", "/docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/graphiql/**", "/fallback/**").permitAll()
+                        // Fuites : seul ADMIN peut supprimer (403 pour les autres roles)
+                        .pathMatchers(HttpMethod.DELETE, "/api/leaks/**", "/api/rules/**").hasRole("ADMIN")
                         .pathMatchers("/api/users/**", "/api/roles/**").hasRole("ADMIN")
                         .pathMatchers("/api/maintenance-requests/**", "/api/parts/**",
                                 "/api/categories/**", "/api/reservations/**", "/api/suppliers/**")
@@ -132,7 +135,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of("http://localhost:4200", "http://localhost:8080", "http://localhost:8099"));
+        cors.setAllowedOrigins(List.of("http://localhost:4200", "http://localhost:4300", "http://localhost:8080", "http://localhost:8099"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-Gateway-Secret"));
         cors.setAllowCredentials(false);
