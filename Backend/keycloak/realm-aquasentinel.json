@@ -1,0 +1,165 @@
+{
+  "realm": "aquasentinel",
+  "enabled": true,
+  "displayName": "AquaSentinel Tunisia",
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Administration globale" },
+      { "name": "TECHNICIEN", "description": "Interventions et pieces de rechange" },
+      { "name": "GESTIONNAIRE", "description": "Batiments, consommation, suivi operationnel" },
+      { "name": "AGENT_FACTURATION", "description": "Facturation" },
+      { "name": "USER", "description": "Consultation" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "aquasentinel-gateway",
+      "name": "AquaSentinel Gateway / tests",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8080/*", "http://localhost:8099/*", "http://localhost:4200/*"],
+      "webOrigins": ["http://localhost:8080", "http://localhost:8099", "http://localhost:4200"]
+    },
+    {
+      "clientId": "aquasentinel-front",
+      "name": "AquaSentinel Front (SPA)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "redirectUris": ["http://localhost:4200/*"],
+      "webOrigins": ["http://localhost:4200"]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "aquasentinel-roles",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "realm_access.roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "user.attribute": "foo",
+            "jsonType.label": "String",
+            "claim.name": "realm_access.roles",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "sub",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "preferred_username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles-flat",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "claim.name": "roles",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": ["acr", "basic", "email", "profile", "web-origins", "aquasentinel-roles"],
+  "users": [
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "AquaSentinel",
+      "email": "admin1@aquasentinel.local",
+      "credentials": [{ "type": "password", "value": "Aqua2026!", "temporary": false }],
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "tech1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Technicien",
+      "lastName": "AquaSentinel",
+      "email": "tech1@aquasentinel.local",
+      "credentials": [{ "type": "password", "value": "Aqua2026!", "temporary": false }],
+      "realmRoles": ["TECHNICIEN"]
+    },
+    {
+      "username": "gestion1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Gestionnaire",
+      "lastName": "AquaSentinel",
+      "email": "gestion1@aquasentinel.local",
+      "credentials": [{ "type": "password", "value": "Aqua2026!", "temporary": false }],
+      "realmRoles": ["GESTIONNAIRE"]
+    },
+    {
+      "username": "factu1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Facturation",
+      "lastName": "AquaSentinel",
+      "email": "factu1@aquasentinel.local",
+      "credentials": [{ "type": "password", "value": "Aqua2026!", "temporary": false }],
+      "realmRoles": ["AGENT_FACTURATION"]
+    },
+    {
+      "username": "user1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Utilisateur",
+      "lastName": "AquaSentinel",
+      "email": "user1@aquasentinel.local",
+      "credentials": [{ "type": "password", "value": "Aqua2026!", "temporary": false }],
+      "realmRoles": ["USER"]
+    }
+  ]
+}

@@ -1,13 +1,45 @@
+# ==========================================================
+# AQUASENTINEL - Stack Docker complete (Eureka + Gateway + 7 MS + Keycloak)
+# Lancement : docker compose -f Backend/docker-compose.yml up -d --build
+# Ordre : bases -> keycloak-db -> keycloak / rabbitmq / eureka -> microservices -> gateway
+# Ports hote : 8180 Keycloak, 18761/18762 Eureka (8761/8762 pris par IntelliJ), 8099 Gateway
+# Les microservices ne publient pas de port hote : acces via la Gateway + Eureka.
+# ==========================================================
+name: aquasentinel
+
+x-aqs-env: &aqs-env
+  EUREKA_URL: http://eureka-1:8761/eureka,http://eureka-2:8762/eureka
+  EUREKA_DEFAULT_ZONE: http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+  GATEWAY_SECRET: ${GATEWAY_SECRET:-aquasentinel-gateway-2026}
+  # Le JWT est emis avec iss=http://localhost:8180/realms/aquasentinel (KC_HOSTNAME)
+  # Mais le JWKS est recupere en interne via le reseau Docker (keycloak:8080)
+  JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8180/realms/aquasentinel}
+  JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/aquasentinel/protocol/openid-connect/certs}
+
 services:
+
+  # ----------------------------------------------------------
+  # 1. Bases de donnees (volumes conserves : pas de down -v)
+  # ----------------------------------------------------------
   mysql:
     image: mysql:8.0
     container_name: aquasentinel-mysql
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: utilisateurs_db
     ports:
-      - "3307:3306"
+      - "33307:3306"          # 3307 deja pris par MySQL80 sur Windows
     volumes:
       - mysql_data:/var/lib/mysql
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
 
   postgres:
     image: postgres:16
@@ -15,11 +47,19 @@ services:
     environment:
       POSTGRES_DB: water_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_DB_PASSWORD:-postgres}
     ports:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d water_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   mongodb:
     image: mongo:7.0
@@ -28,8 +68,389 @@ services:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  keycloak-db:
+    image: postgres:16
+    container_name: aquasentinel-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: aquasentinel-rabbitmq
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # 2. Keycloak (realm importe au premier demarrage : --import-realm)
+  # ----------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: aquasentinel-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:8180}
+      KC_HTTP_PORT: 8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/realm-aquasentinel.json:/opt/keycloak/data/import/realm-aquasentinel.json:ro
+    networks:
+      - aquasentinel-net
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  # 3. Eureka (2 pairs, ordre : eureka-1 healthy -> eureka-2)
+  # ----------------------------------------------------------
+  eureka-1:
+    build: ./serveur-eureka
+    image: aquasentinel/serveur-eureka:1.0
+    container_name: eureka-1
+    hostname: eureka-1
+    ports:
+      - "${EUREKA1_PORT:-18761}:8761"
+    environment:
+      SPRING_PROFILES_ACTIVE: peer1
+      SERVER_PORT: "8761"
+      EUREKA_HOSTNAME: eureka-1
+      EUREKA_PEER_URL: http://eureka-2:8762/eureka/
+    volumes:
+      - eureka1_logs:/app/logs
+    networks:
+      - aquasentinel-net
+
+  eureka-2:
+    build: ./serveur-eureka
+    image: aquasentinel/serveur-eureka:1.0
+    container_name: eureka-2
+    hostname: eureka-2
+    ports:
+      - "${EUREKA2_PORT:-18762}:8762"
+    environment:
+      SPRING_PROFILES_ACTIVE: peer2
+      SERVER_PORT: "8762"
+      EUREKA_HOSTNAME: eureka-2
+      EUREKA_PEER_URL: http://eureka-1:8761/eureka/
+    volumes:
+      - eureka2_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      eureka-1:
+        condition: service_healthy
+
+  # ----------------------------------------------------------
+  # 4. Microservices (Resource Servers OAuth2/JWT + X-Gateway-Secret en transition)
+  # ----------------------------------------------------------
+  service-utilisateurs:
+    build: ./service-utilisateurs
+    image: aquasentinel/service-utilisateurs:1.0
+    container_name: service-utilisateurs
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8082"
+      EUREKA_INSTANCE_HOSTNAME: service-utilisateurs
+      DB_URL: jdbc:mysql://mysql:3306/utilisateurs_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+    volumes:
+      - users_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+
+  service-batiments:
+    build: ./service-batiments
+    image: aquasentinel/service-batiments:1.0
+    container_name: service-batiments
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8081"
+      EUREKA_INSTANCE_HOSTNAME: service-batiments
+      DB_URL: jdbc:mysql://mysql:3306/building_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBIT_HOST: rabbitmq
+    volumes:
+      - batiments_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+
+  service-consommation:
+    build: ./service-consommation
+    image: aquasentinel/service-consommation:1.0
+    container_name: service-consommation
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8083"
+      EUREKA_INSTANCE_HOSTNAME: service-consommation
+      DB_URL: jdbc:postgresql://postgres:5432/water_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_DB_PASSWORD:-postgres}
+      RABBIT_HOST: rabbitmq
+      TZ: Africa/Tunis
+    volumes:
+      - consommation_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+
+  service-detection-fuites:
+    build: ./service-detection-fuites
+    image: aquasentinel/service-detection-fuites:1.0
+    container_name: service-detection-fuites
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8084"
+      EUREKA_INSTANCE_HOSTNAME: service-detection-fuites
+      MONGO_URI: mongodb://mongodb:27017/leak_db
+      RABBIT_HOST: rabbitmq
+    volumes:
+      - detection_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+
+  service-interventions:
+    build: ./service-interventions
+    image: aquasentinel/service-interventions:1.0
+    container_name: service-interventions
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8085"
+      EUREKA_INSTANCE_HOSTNAME: service-interventions
+      DB_URL: jdbc:mysql://mysql:3306/maintenance_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      INSTANCE_ID: interventions-1
+    volumes:
+      - interventions_data:/app/data
+      - interventions_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+
+  service-pieces-rechange:
+    build: ./service-pieces-rechange
+    image: aquasentinel/service-pieces-rechange:1.0
+    container_name: service-pieces-rechange
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8086"
+      EUREKA_INSTANCE_HOSTNAME: service-pieces-rechange
+      DB_URL: jdbc:mysql://mysql:3306/parts_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBIT_HOST: rabbitmq
+      APP_MESSAGING_ENABLED: "true"
+    volumes:
+      - pieces_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+
+  service-facturation:
+    build: ./service-facturation
+    image: aquasentinel/service-facturation:1.0
+    container_name: service-facturation
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8087"
+      EUREKA_INSTANCE_HOSTNAME: service-facturation
+      DB_URL: jdbc:mysql://mysql:3306/billing_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      RABBIT_HOST: rabbitmq
+      RABBIT_PORT: "5672"
+    volumes:
+      - facturation_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+
+  # ----------------------------------------------------------
+  # 5. API Gateway (demarre en dernier : JWT + TokenRelay + LB Eureka)
+  # ----------------------------------------------------------
+  gateway:
+    build: ./passerelle-api
+    image: aquasentinel/passerelle-api:1.0
+    container_name: aquasentinel-gateway
+    hostname: gateway
+    ports:
+      - "${GATEWAY_PORT:-8099}:8080"   # 8080 deja pris par Oracle TNSLSNR sur Windows
+    environment:
+      <<: *aqs-env
+      SERVER_PORT: "8080"
+      EUREKA_INSTANCE_HOSTNAME: gateway
+    volumes:
+      - gateway_logs:/app/logs
+    networks:
+      - aquasentinel-net
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      eureka-1:
+        condition: service_healthy
+      eureka-2:
+        condition: service_healthy
+      service-utilisateurs:
+        condition: service_healthy
+      service-batiments:
+        condition: service_healthy
+      service-consommation:
+        condition: service_healthy
+      service-detection-fuites:
+        condition: service_healthy
+      service-interventions:
+        condition: service_healthy
+      service-pieces-rechange:
+        condition: service_healthy
+      service-facturation:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+    name: aquasentinel-stack-net
 
 volumes:
   mysql_data:
   postgres_data:
   mongo_data:
+  keycloak_db_data:
+  rabbitmq_data:
+  eureka1_logs:
+  eureka2_logs:
+  gateway_logs:
+  users_logs:
+  batiments_logs:
+  consommation_logs:
+  detection_logs:
+  interventions_data:
+  interventions_logs:
+  pieces_logs:
+  facturation_logs:
