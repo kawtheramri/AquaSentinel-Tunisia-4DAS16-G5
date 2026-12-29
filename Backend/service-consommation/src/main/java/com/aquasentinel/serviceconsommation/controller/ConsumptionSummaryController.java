@@ -65,6 +65,7 @@ public class ConsumptionSummaryController {
     // M1, ex : GET /api/summaries/bill-estimate?buildingId=1&month=2026-12-01
     @Operation(summary = "Estimer la facture du mois (appelle Building et Billing)")
     @ApiResponse(responseCode = "200", description = "Facture estimee")
+    @ApiResponse(responseCode = "400", description = "Parametre manquant ou date invalide")
     @ApiResponse(responseCode = "404", description = "Batiment introuvable")
     @ApiResponse(responseCode = "422", description = "Aucun releve ou aucun plan tarifaire actif")
     @ApiResponse(responseCode = "503", description = "Building ou Billing indisponible")

@@ -1,6 +1,7 @@
 package com.aquasentinel.serviceconsommation.service;
 
 import com.aquasentinel.serviceconsommation.client.LeakClient;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.aquasentinel.serviceconsommation.client.LeakClient.LeakDto;
 import com.aquasentinel.serviceconsommation.entity.ConsumptionSummary;
 import com.aquasentinel.serviceconsommation.entity.LeakLoss;
@@ -32,6 +33,7 @@ public class LeakShareService {
     private final LeakLossRepository leakLossRepo;
     private final WaterMeasurementRepository measurementRepo;
 
+    @Schema(name = "PartDesFuites")
     public record Result(Long summaryId, Long buildingId, LocalDate periodStart, LocalDate periodEnd,
                          BigDecimal totalM3, BigDecimal leakM3, BigDecimal netM3, BigDecimal leakPct,
                          int openLeaks, int repairedLeaks) {}

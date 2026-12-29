@@ -52,6 +52,7 @@ public class WaterMeasurementController {
     // M2
     @Operation(summary = "Compteurs actifs sans releve depuis N jours (appelle Building et Maintenance)")
     @ApiResponse(responseCode = "200", description = "Liste des compteurs silencieux")
+    @ApiResponse(responseCode = "400", description = "days doit etre superieur ou egal a 1")
     @ApiResponse(responseCode = "503", description = "Building indisponible")
     @GetMapping("/silent-meters")
     public SilentMeterService.Result silentMeters(@RequestParam(defaultValue = "7") int days) {
@@ -60,6 +61,7 @@ public class WaterMeasurementController {
 
     @Operation(summary = "Enregistrer un releve (verifie dans Building, publie measurement.recorded)")
     @ApiResponse(responseCode = "201", description = "Releve enregistre (VALID, ou INVALID si l'index baisse)")
+    @ApiResponse(responseCode = "400", description = "Champ obligatoire manquant ou valeur invalide")
     @ApiResponse(responseCode = "404", description = "Batiment introuvable")
     @ApiResponse(responseCode = "409", description = "Doublon, releve anterieur ou batiment non actif")
     @ApiResponse(responseCode = "422", description = "Compteur non actif / pas de ce batiment, date incoherente")
