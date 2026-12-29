@@ -21,6 +21,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class LeakEventPublisher {
 
+    /** Motif de confirmation après une réparation qui n'a pas marché. */
+    public static final String REPAIR_FAILED = "REPARATION_INEFFICACE";
+
     private static final double WATER_PRICE_TND = 1.5;
 
     private final RabbitTemplate rabbitTemplate;
@@ -42,6 +45,20 @@ public class LeakEventPublisher {
                 UUID.randomUUID().toString(), "leak.confirmed", l.getId(), l.getBuildingId(),
                 name(l.getRiskLevel()), priority(l.getRiskLevel()), now.plusHours(slaHours),
                 r2(loss), r2(loss * WATER_PRICE_TND), probableCause(l.getMethod()), reason, now));
+    }
+
+    /**
+     * A2 : demande une intervention à service-interventions.
+     * Ce service refuse un eventId déjà reçu : un eventId stable par fuite évite donc deux interventions,
+     * même si la fuite est confirmée deux fois en même temps.
+     * Une réparation inefficace garde un nouvel eventId, car elle demande une nouvelle intervention.
+     */
+    public void publishAlertConfirmed(LeakDetection l, String reason) {
+        UUID eventId = REPAIR_FAILED.equals(reason)
+                ? UUID.randomUUID()
+                : UUID.nameUUIDFromBytes(("leak.alert.confirmed:" + l.getId()).getBytes(StandardCharsets.UTF_8));
+        publish("leak.alert.confirmed", new Events.LeakAlertConfirmedEvent(
+                eventId, l.getId(), l.getBuildingId(), name(l.getRiskLevel()), l.getEstimatedLossM3Day()));
     }
 
     public void publishResolved(LeakDetection l, Long interventionId, double durationDays) {

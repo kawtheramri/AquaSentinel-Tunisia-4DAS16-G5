@@ -1,5 +1,5 @@
 # ============================================================
-# S9 - Version securisee avec Keycloak : Gateway, Fuites, Utilisateurs et front (images 2.0, Fuites 2.1)
+# S9 - Version securisee avec Keycloak : Gateway, Fuites, Utilisateurs et front (images 2.0, Fuites 2.2)
 # Lancer  : docker compose -f docker-compose.yml -f docker-compose.s9.yml up -d
 # Revenir a la version S8 (images 1.0) : docker compose up -d
 # ============================================================
@@ -7,9 +7,9 @@ services:
   gateway:
     image: kawtherrrr/passerelle-api:2.0
   fuites-1:
-    image: kawtherrrr/service-detection-fuites:2.1
+    image: kawtherrrr/service-detection-fuites:2.2
   fuites-2:
-    image: kawtherrrr/service-detection-fuites:2.1
+    image: kawtherrrr/service-detection-fuites:2.2
   front:
     image: kawtherrrr/aquasentinel-front:2.0
   utilisateurs:
