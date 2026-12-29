@@ -34,6 +34,10 @@ x-java: &java
   GATEWAY_SECRET: aquasentinel-gateway-2026
   # chaque instance s'enregistre dans Eureka avec le nom de son conteneur
   EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+  # Le JWT est emis avec iss=http://localhost:8180/realms/aquasentinel (KC_HOSTNAME)
+  # Mais le JWKS est recupere en interne via le reseau Docker (keycloak:8080)
+  JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8180/realms/aquasentinel}
+  JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/aquasentinel/protocol/openid-connect/certs}
 
 x-eureka-url: &eureka-url http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/
 
@@ -114,6 +118,50 @@ services:
       retries: 12
       start_period: 40s
 
+  # ---------- Keycloak (realm importe au premier demarrage : --import-realm) ----------
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: aquasentinel-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+    volumes: ["keycloak_db_data:/var/lib/postgresql/data"]
+    networks: [aquasentinel-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: aquasentinel-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:8180}
+      KC_HTTP_PORT: 8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports: ["8180:8080"]
+    volumes:
+      - ./keycloak/realm-aquasentinel.json:/opt/keycloak/data/import/realm-aquasentinel.json:ro
+    networks: [aquasentinel-net]
+    restart: unless-stopped
+    depends_on:
+      keycloak-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
   # ==========================================================
   # 2. EUREKA (2 serveurs repliques)
   # ==========================================================
@@ -171,6 +219,7 @@ services:
       mysql-batiments: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   batiments-2:
     <<: *service
@@ -201,6 +250,7 @@ services:
       mongo-fuites: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   fuites-2:
     <<: *service
@@ -233,6 +283,7 @@ services:
       postgres-consommation: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   consommation-2:
     <<: *service
@@ -267,6 +318,7 @@ services:
       mysql-pieces: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   pieces-2:
     <<: *service
@@ -303,6 +355,7 @@ services:
       mysql-interventions: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   interventions-2:
     <<: *service
@@ -340,6 +393,7 @@ services:
       mysql-utilisateurs: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   # ---------- Facturation ----------
   facturation:
@@ -359,6 +413,7 @@ services:
       mysql-facturation: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       eureka-1: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   # ==========================================================
   # 4. API GATEWAY (seule porte d'entree) : http://localhost:8090
@@ -377,6 +432,7 @@ services:
     depends_on:
       eureka-1: { condition: service_healthy }
       eureka-2: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
 
   front:
     <<: *service
@@ -400,6 +456,7 @@ volumes:
   postgres_consommation_data:
   mongo_fuites_data:
   rabbitmq_data:
+  keycloak_db_data:
   eureka1_logs:
   eureka2_logs:
   batiments1_logs:
