@@ -1,6 +1,7 @@
 package com.aquasentinel.serviceconsommation.service;
 
 import com.aquasentinel.serviceconsommation.client.BillingClient;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.aquasentinel.serviceconsommation.client.BillingClient.TariffPlanDto;
 import com.aquasentinel.serviceconsommation.client.BillingClient.TierDto;
 import com.aquasentinel.serviceconsommation.client.BuildingClient;
@@ -35,6 +36,7 @@ public class BillEstimateService {
     private final BuildingClient buildingClient;
     private final BillingClient billingClient;
 
+    @Schema(name = "FactureEstimee")
     public record Result(Long buildingId, String buildingCode, LocalDate month, String category, Long tariffPlanId,
                          BigDecimal consumedM3, int measuredDays, BigDecimal projectedM3,
                          BigDecimal waterAmount, BigDecimal fixedFee, BigDecimal taxAmount, BigDecimal totalAmount) {}

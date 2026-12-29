@@ -1,6 +1,7 @@
 package com.aquasentinel.serviceconsommation.service;
 
 import com.aquasentinel.serviceconsommation.client.BuildingClient;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.aquasentinel.serviceconsommation.client.BuildingClient.BuildingDto;
 import com.aquasentinel.serviceconsommation.client.BuildingClient.MeterDto;
 import com.aquasentinel.serviceconsommation.client.MaintenanceClient;
@@ -35,6 +36,7 @@ public class SilentMeterService {
     public record SilentMeter(Long buildingId, String buildingCode, String meterRef,
                               LocalDateTime lastReadingAt, Long silentDays, String verdict) {}
 
+    @Schema(name = "CompteursSilencieux")
     public record Result(int days, boolean maintenanceDisponible, List<SilentMeter> meters) {}
 
     public Result findSilentMeters(int days) {
