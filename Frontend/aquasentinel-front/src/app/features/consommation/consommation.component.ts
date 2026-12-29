@@ -5,6 +5,7 @@ import {
   BadgeComponent, ButtonDirective, CardBodyComponent, CardComponent,
   CardHeaderComponent, TableDirective
 } from '@coreui/angular';
+import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
 import { describeError } from '../fuites/leak.service';
 import { localNow, WaterService } from './water.service';
 import { Correction, LastIndex, Measurement, MeasurementInput, MeasureSource, MeasureStatus, SOURCES } from './water.model';
@@ -24,7 +25,7 @@ type Tab = 'releves' | 'bilans' | 'analyses' | 'evenements';
             EvenementsComponent],
   template: `
   <ul class="nav nav-tabs mb-4" role="tablist">
-    @for (t of tabs; track t.value) {
+    @for (t of tabs(); track t.value) {
       <li class="nav-item" role="presentation">
         <button type="button" class="nav-link" role="tab" [id]="'tab-' + t.value"
                 [class.active]="tab() === t.value" [attr.aria-selected]="tab() === t.value"
@@ -77,7 +78,7 @@ type Tab = 'releves' | 'bilans' | 'analyses' | 'evenements';
     <c-card-header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
       <div>
         <strong>Relevés de consommation</strong>
-        <div class="small text-body-secondary">GET /api/measurements via la Gateway</div>
+        <div class="small text-body-secondary">Historique des relevés par bâtiment et par compteur</div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <input type="number" min="1" class="form-control form-control-sm" style="width: 8rem" placeholder="Bâtiment"
@@ -199,14 +200,20 @@ type Tab = 'releves' | 'bilans' | 'analyses' | 'evenements';
 })
 export class ConsommationComponent implements OnInit {
   private service = inject(WaterService);
+  private auth = inject(KeycloakAuthService);
   canWrite = this.service.canWrite;
 
-  tabs: { label: string; value: Tab }[] = [
-    { label: 'Relevés', value: 'releves' },
-    { label: 'Bilans', value: 'bilans' },
-    { label: 'Analyses', value: 'analyses' },
-    { label: 'Événements', value: 'evenements' }
-  ];
+  tabs = computed(() => {
+    const list: { label: string; value: Tab }[] = [
+      { label: 'Relevés', value: 'releves' },
+      { label: 'Bilans', value: 'bilans' },
+      { label: 'Analyses', value: 'analyses' }
+    ];
+    if (this.auth.isAdmin()) {
+      list.push({ label: 'Événements', value: 'evenements' });
+    }
+    return list;
+  });
   tab = signal<Tab>('releves');
 
   measurements = signal<Measurement[]>([]);

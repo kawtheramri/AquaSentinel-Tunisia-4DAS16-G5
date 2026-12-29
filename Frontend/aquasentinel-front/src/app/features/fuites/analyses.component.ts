@@ -21,7 +21,7 @@ type Analysis = 'priorities' | 'diagnostic' | 'drift' | 'repair';
   <c-card class="mb-4">
     <c-card-header>
       <strong>Analyses</strong>
-      <div class="small text-body-secondary">Croise les fuites avec les autres microservices</div>
+      <div class="small text-body-secondary">Priorités et recommandations pour les fuites détectées</div>
     </c-card-header>
     <c-card-body>
       <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
@@ -188,7 +188,7 @@ export class AnalysesComponent {
     if (body?.verdict === 'WATER_INDISPONIBLE') {
       return 'Dérive indisponible : le service Consommation est éteint (503).';
     }
-    return 'Analyse indisponible : la Gateway a coupé l\'accès, souvent parce que les services des autres sont éteints (503). Réessayez dans 10 secondes.';
+    return 'Analyse momentanément indisponible. Réessayez dans quelques secondes.';
   }
 
   priorityColor(p: string): string {

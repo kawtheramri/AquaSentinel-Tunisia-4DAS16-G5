@@ -70,7 +70,7 @@ type Tab = 'fuites' | 'analyses' | 'regles';
     <c-card-header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
       <div>
         <strong>Détection des fuites</strong>
-        <div class="small text-body-secondary">GET /api/leaks via la Gateway</div>
+        <div class="small text-body-secondary">Fuites détectées, niveau de risque et pertes estimées</div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         @for (f of filters; track f.value) {
@@ -113,7 +113,7 @@ type Tab = 'fuites' | 'analyses' | 'regles';
                           (click)="recheck(l)" title="S1 : contre-vérifier avec Water">Revérifier</button>
                   @if (l.status === 'NEW') {
                     <button cButton size="sm" color="danger"
-                            (click)="confirm(l)" title="A2 : publie leak.confirmed">Confirmer</button>
+                            (click)="confirm(l)" title="Confirmer la fuite">Confirmer</button>
                     <button cButton size="sm" color="success" variant="outline"
                             (click)="open(l, 'verify')">Vérifier</button>
                   }

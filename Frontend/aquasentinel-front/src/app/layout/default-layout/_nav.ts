@@ -1,6 +1,13 @@
 import { INavData } from '@coreui/angular';
 
-export const navItems: INavData[] = [
+export interface AquaNavItem extends INavData {
+  /** Rôles autorisés à voir cet élément (tout le monde si absent). */
+  roles?: string[];
+  /** Éléments réservés à la supervision technique (ADMIN uniquement). */
+  adminOnly?: boolean;
+}
+
+export const navItems: AquaNavItem[] = [
   {
     name: 'Tableau de bord',
     url: '/dashboard',
@@ -8,12 +15,7 @@ export const navItems: INavData[] = [
   },
   {
     title: true,
-    name: 'Microservices'
-  },
-  {
-    name: 'Utilisateurs',
-    url: '/utilisateurs',
-    iconComponent: { name: 'cil-people' }
+    name: 'Gestion'
   },
   {
     name: 'Bâtiments',
@@ -33,25 +35,36 @@ export const navItems: INavData[] = [
   {
     name: 'Interventions',
     url: '/interventions',
-    iconComponent: { name: 'cil-task' }
+    iconComponent: { name: 'cil-task' },
+    roles: ['ADMIN', 'TECHNICIEN']
   },
   {
     name: 'Facturation',
     url: '/facturation',
-    iconComponent: { name: 'cil-description' }
+    iconComponent: { name: 'cil-description' },
+    roles: ['ADMIN', 'AGENT_FACTURATION']
   },
   {
     name: 'Pièces',
     url: '/pieces',
-    iconComponent: { name: 'cil-settings' }
+    iconComponent: { name: 'cil-settings' },
+    roles: ['ADMIN', 'TECHNICIEN']
+  },
+  {
+    name: 'Utilisateurs',
+    url: '/utilisateurs',
+    iconComponent: { name: 'cil-people' },
+    roles: ['ADMIN']
   },
   {
     title: true,
-    name: 'Outils'
+    name: 'Outils techniques',
+    adminOnly: true
   },
   {
     name: 'Test asynchrone',
     url: '/test-async',
-    iconComponent: { name: 'cil-bolt' }
+    iconComponent: { name: 'cil-bolt' },
+    adminOnly: true
   }
 ];

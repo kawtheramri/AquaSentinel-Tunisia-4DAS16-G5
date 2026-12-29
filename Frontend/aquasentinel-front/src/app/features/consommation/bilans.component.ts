@@ -46,7 +46,7 @@ type RowPanel = 'share' | 'delete';
     <c-card-header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
       <div>
         <strong>Bilans</strong>
-        <div class="small text-body-secondary">GET /api/summaries via la Gateway</div>
+        <div class="small text-body-secondary">Bilans de consommation et part des fuites par période</div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <input type="number" min="1" class="form-control form-control-sm" style="width: 8rem" placeholder="Bâtiment"

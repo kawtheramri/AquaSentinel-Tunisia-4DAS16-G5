@@ -17,33 +17,20 @@
 
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
-  AvatarComponent,
   BadgeComponent,
   BreadcrumbRouterComponent,
   ButtonDirective,
   ColorModeService,
   ContainerComponent,
   DropdownComponent,
-  DropdownDividerDirective,
-  DropdownHeaderDirective,
   DropdownItemDirective,
   DropdownMenuDirective,
   DropdownToggleDirective,
-  FormControlDirective,
   HeaderComponent,
   HeaderNavComponent,
   HeaderTogglerDirective,
-  ListGroupDirective,
-  ListGroupItemDirective,
-  ModalBodyComponent,
-  ModalComponent,
-  ModalHeaderComponent,
-  ModalTitleDirective,
-  NavLinkDirective,
-  SearchButtonComponent,
   SidebarToggleDirective
 } from '@coreui/angular';
 
@@ -54,31 +41,18 @@ import { KeycloakAuthService } from '../../../core/auth/keycloak-auth.service';
   selector: 'app-default-header',
   templateUrl: './default-header.component.html',
   imports: [
-    AvatarComponent,
     BadgeComponent,
     BreadcrumbRouterComponent,
     ButtonDirective,
     ContainerComponent,
     DropdownComponent,
-    DropdownDividerDirective,
-    DropdownHeaderDirective,
     DropdownItemDirective,
     DropdownMenuDirective,
     DropdownToggleDirective,
-    FormControlDirective,
     HeaderNavComponent,
     HeaderTogglerDirective,
     IconDirective,
-    ListGroupDirective,
-    ListGroupItemDirective,
-    ModalBodyComponent,
-    ModalComponent,
-    ModalHeaderComponent,
-    ModalTitleDirective,
-    NavLinkDirective,
     NgTemplateOutlet,
-    RouterLink,
-    SearchButtonComponent,
     SidebarToggleDirective
   ]
 })

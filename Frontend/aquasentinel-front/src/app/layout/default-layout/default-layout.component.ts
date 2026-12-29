@@ -52,9 +52,15 @@ function isOverflown(element: HTMLElement) {
 export class DefaultLayoutComponent {
   private auth = inject(KeycloakAuthService);
 
-  // on cache les pages interdites au rôle connecté
-  readonly navItems = computed(() => navItems.filter(item => {
-    const page = String(item.url ?? '').slice(1) as keyof typeof ROLES;
-    return this.auth.hasAnyRole(ROLES[page]);
-  }));
+  // on cache les pages interdites au rôle connecté et les outils techniques (ADMIN uniquement)
+  readonly navItems = computed(() => {
+    const visible = navItems.filter(item => {
+      if (item.adminOnly && !this.auth.isAdmin()) return false;
+      if (item.roles && !this.auth.hasAnyRole(item.roles)) return false;
+      const page = String(item.url ?? '').slice(1) as keyof typeof ROLES;
+      return this.auth.hasAnyRole(ROLES[page]);
+    });
+    // supprime les titres de section qui n'ont plus aucun élément visible
+    return visible.filter((item, i) => !item.title || visible.slice(i + 1).some(next => !next.title));
+  });
 }

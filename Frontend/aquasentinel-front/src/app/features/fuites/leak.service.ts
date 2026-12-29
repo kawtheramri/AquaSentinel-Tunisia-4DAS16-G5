@@ -88,9 +88,9 @@ export class LeakService {
   }
 }
 
-/** Message lisible : reprend celui du backend, ou celui du circuit breaker de la Gateway. */
+/** Message lisible : reprend celui du backend, ou un message convivial si le service est indisponible. */
 export function describeError(err: HttpErrorResponse): string {
-  if (!err.status) return 'Gateway injoignable.';
-  if (err.status === 504) return 'Réponse trop lente : la Gateway a coupé la requête (504). Réessayez.';
+  if (!err.status) return 'Service momentanément indisponible. Réessayez dans quelques instants.';
+  if (err.status === 504) return 'Réponse trop lente : réessayez dans quelques instants.';
   return `${err.error?.message ?? err.error?.error ?? 'Erreur'} (${err.status})`;
 }

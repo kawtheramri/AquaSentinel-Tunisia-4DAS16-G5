@@ -18,7 +18,7 @@ import { DETECTION_METHODS, DetectionMethod, DetectionRule, DetectionRuleInput }
     <c-card-header class="d-flex justify-content-between align-items-center">
       <div>
         <strong>Règles de détection</strong>
-        <div class="small text-body-secondary">/api/rules via la Gateway</div>
+        <div class="small text-body-secondary">Seuils et méthodes utilisés pour détecter les fuites</div>
       </div>
       <button cButton size="sm" color="info" (click)="load()" aria-label="Actualiser les règles">↻</button>
     </c-card-header>

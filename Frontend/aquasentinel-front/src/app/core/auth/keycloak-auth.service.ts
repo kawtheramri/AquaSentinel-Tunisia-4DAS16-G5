@@ -36,6 +36,7 @@ export class KeycloakAuthService {
   readonly username = signal<string | null>(null);
   readonly roles = signal<string[]>([]);
   readonly authenticated = computed(() => this.accessToken() !== null);
+  readonly isAdmin = computed(() => this.hasRole('ADMIN'));
 
   /** Vrai si on revient de Keycloak sans avoir pu ouvrir la session. */
   loginFailed = false;
