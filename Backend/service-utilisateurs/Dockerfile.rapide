@@ -1,0 +1,4 @@
+# Image rapide S9 : reprend l'image 1.0 et remplace seulement le jar deja compile
+# (contexte = dossier target)
+FROM manarfares/service-utilisateurs:1.0
+COPY --chown=app:app user-service-*.jar app.jar

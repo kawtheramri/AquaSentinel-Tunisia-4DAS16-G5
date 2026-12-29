@@ -54,6 +54,12 @@ gateway:
     enabled: ${GATEWAY_FILTER_ENABLED:true}
     secret: ${GATEWAY_SECRET:aquasentinel-gateway-2026}
 
+# ---------- Keycloak : validation du JWT (signature + claim iss) ----------
+security:
+  jwt:
+    issuer: ${JWT_ISSUER:http://localhost:8180/realms/aquasentinel}
+    jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8180/realms/aquasentinel/protocol/openid-connect/certs}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
