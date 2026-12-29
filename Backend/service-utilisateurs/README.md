@@ -1,6 +1,6 @@
 # User Service – `service-utilisateurs`
 
-**Responsable : Manar Fares** · Spring Boot 3.5 · Java 17 · MySQL · Eureka · OpenFeign · RabbitMQ · Actuator
+**Responsable : Manar Fares** · Spring Boot 3.5 · Java 17 · MySQL · Eureka · OpenFeign · RabbitMQ · Keycloak · Actuator · Prometheus/Grafana
 
 Gère les comptes, les rôles (ADMIN, MANAGER, TECHNICIAN, CONSUMER), le profil technicien (spécialité, zone, disponibilité, congés) et les tentatives de connexion.
 
@@ -9,8 +9,11 @@ Gère les comptes, les rôles (ADMIN, MANAGER, TECHNICIAN, CONSUMER), le profil 
 | Nom Eureka | `service-utilisateurs` |
 | Port | **8082** |
 | Base | MySQL `utilisateurs_db` (Flyway V1 + V2) |
-| Accès | uniquement via la Gateway (`X-Gateway-Secret`), sauf `/actuator/**` |
-| Swagger | `http://localhost:8080/swagger-ui.html` (Swagger unifié de la Gateway) |
+| Accès | uniquement via la Gateway avec un jeton Keycloak (rôle **ADMIN** pour `/api/users/**`), sauf `/actuator/**` |
+| Sécurité | Resource server JWT (JWKS Keycloak + claim `iss`), rôles `realm_access.roles` → `ROLE_*`, appels internes avec `X-Gateway-Secret`, jeton propagé dans Feign et RabbitMQ |
+| Image Docker | [`manarfares/service-utilisateurs`](https://hub.docker.com/r/manarfares/service-utilisateurs) (publique) |
+| Swagger | `http://localhost:8080/swagger-ui.html` → **User Service** (descriptions, exemples, codes 2xx/4xx/5xx, jeton bearer) |
+| Codes HTTP | 200 lecture/modification · **201** création · **204** suppression · 400 validation · 401 jeton · 403 rôle · 404 introuvable · 409 conflit métier · 423 compte verrouillé · 503 service appelé indisponible |
 
 ---
 
@@ -115,7 +118,9 @@ Bloc à reprendre dans le docker-compose global (Eureka et RabbitMQ dans le mêm
 
 ---
 
-## 6. Scénarios de test (Postman, via la Gateway :8080)
+## 6. Scénarios de test (via la Gateway, avec un jeton ADMIN)
+
+Fichier prêt à l'emploi : [`test-user.http`](test-user.http) (client HTTP d'IntelliJ).
 
 ```http
 POST /api/users            {"firstName":"Sami","lastName":"Trabelsi","email":"sami@aqua.tn","password":"motdepasse1","role":"TECHNICIAN","speciality":"Plomberie","serviceZone":"Tunis"}
@@ -137,4 +142,43 @@ PATCH /api/users/1/deactivate-safely
 ./mvnw test
 ```
 
-`UserServiceUnitTest` (BCrypt, verrouillage au 5e échec), `UserControllerIntegrationTest` (CRUD MockMvc sur H2), `InterServiceLogicTest` (charge, désactivation sécurisée, idempotence A3).
+| Classe | Vérifie |
+|---|---|
+| `UserServiceUnitTest` | BCrypt, verrouillage au 5e échec |
+| `UserControllerIntegrationTest` | CRUD complet (201, 200, 204) et erreurs 400 / 404 / 409 |
+| `SecurityIntegrationTest` | 401 sans jeton ou jeton invalide, accès avec jeton valide ou secret interne |
+| `InterServiceLogicTest` | Charge pondérée, désactivation sécurisée, idempotence A3 |
+| `OpenApiDocumentationTest` | Swagger : codes de retour et schéma bearer présents |
+| `UserMetricsTest` | Métriques Prometheus (jauges et compteurs) |
+
+## 8. Monitoring (Prometheus + Grafana)
+
+Valeur ajoutée : le service expose **`/actuator/prometheus`** (Micrometer). Prometheus le lit toutes les 10 s et Grafana affiche un tableau de bord provisionné automatiquement.
+
+```bash
+cd Backend
+docker compose -f docker-compose.yml -f docker-compose.s9.yml -f docker-compose.monitoring.yml up -d
+```
+
+| Outil | Adresse | Vérification |
+|---|---|---|
+| Métriques brutes | http://localhost:8082/actuator/prometheus | lignes `aquasentinel_*` |
+| Prometheus | http://localhost:9090 | **Status → Targets** : `service-utilisateurs` UP |
+| Grafana | http://localhost:3000 (admin / admin) | tableau **AquaSentinel — User Service** |
+
+**Métriques métier** (`monitoring/UserMetrics.java`)
+
+| Métrique | Type | Sens |
+|---|---|---|
+| `aquasentinel_users{status}` | jauge | comptes ACTIVE / INACTIVE / LOCKED |
+| `aquasentinel_technicians{availability}` | jauge | techniciens AVAILABLE / BUSY / UNAVAILABLE |
+| `aquasentinel_users_registered_total{role}` | compteur | comptes créés par rôle |
+| `aquasentinel_login_attempts_total{result}` | compteur | connexions réussies / échouées (attaque par mot de passe) |
+| `aquasentinel_events_published_total{routing_key}` | compteur | événements RabbitMQ envoyés (A1, A2) |
+| `aquasentinel_events_consumed_total{routing_key}` | compteur | événements RabbitMQ reçus (A3) |
+
+Le tableau de bord montre aussi les requêtes par route, les codes HTTP, le temps de réponse p95, les taux d'erreurs 4xx/5xx, la mémoire et le CPU de la JVM.
+
+Fichiers : `monitoring/prometheus.yml`, `monitoring/grafana/provisioning/` (source de données + chargement du tableau), `monitoring/grafana/dashboards/user-service.json`, `../docker-compose.monitoring.yml`.
+
+Le service lancé depuis IntelliJ est aussi surveillé (cible `host.docker.internal:8082`).

@@ -1,5 +1,6 @@
 package com.example.userservice.messaging;
 
+import com.example.userservice.monitoring.UserMetrics;
 import com.example.userservice.service.TechnicianWorkloadSync;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,8 +28,10 @@ public class InterventionEventListener {
 
     private final ObjectMapper objectMapper;
     private final TechnicianWorkloadSync sync;
+    private final UserMetrics metrics;
 
-    public InterventionEventListener(ObjectMapper objectMapper, TechnicianWorkloadSync sync) {
+    public InterventionEventListener(ObjectMapper objectMapper, TechnicianWorkloadSync sync, UserMetrics metrics) {
+        this.metrics = metrics;
         this.objectMapper = objectMapper;
         this.sync = sync;
     }
@@ -56,6 +59,7 @@ public class InterventionEventListener {
             case UserRabbitConfig.RK_INTERVENTION_COMPLETED -> sync.onInterventionCompleted(eventId, event);
             default -> "clé ignorée";
         };
+        metrics.eventConsumed(routingKey);
         log.info("[A3] {} reçu (intervention {}) -> {}", routingKey, event.get("maintenanceRequestId").asText(), result);
     }
 }

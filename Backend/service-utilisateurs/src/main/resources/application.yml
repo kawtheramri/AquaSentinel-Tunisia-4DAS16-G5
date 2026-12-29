@@ -79,10 +79,16 @@ eureka:
 
 # ---------- Actuator (observabilité) ----------
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env,beans,mappings,loggers,configprops,conditions,threaddump,scheduledtasks,caches
+        include: health,info,metrics,prometheus,env,beans,mappings,loggers,configprops,conditions,threaddump,scheduledtasks,caches
   endpoint:
     health:
       show-details: always
