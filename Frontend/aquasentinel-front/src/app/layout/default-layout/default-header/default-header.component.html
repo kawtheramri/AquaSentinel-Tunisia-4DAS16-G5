@@ -189,18 +189,29 @@
       <li>
         <hr cDropdownDivider />
       </li>
-      <li>
-        <a cDropdownItem routerLink="">
-          <svg cIcon class="me-2" name="cilLockLocked"></svg>
-          Lock Account
-        </a>
-      </li>
-      <li>
-        <a cDropdownItem routerLink="">
-          <svg cIcon class="me-2" name="cilAccountLogout"></svg>
-          Logout
-        </a>
-      </li>
+      @if (auth.authenticated()) {
+        <li>
+          <span cDropdownHeader class="small text-body-secondary">
+            {{ auth.username() }}
+            @if (auth.roles().length) {
+              <c-badge class="ms-1" color="primary">{{ auth.roles()[0] }}</c-badge>
+            }
+          </span>
+        </li>
+        <li>
+          <button cDropdownItem type="button" (click)="auth.logout()">
+            <svg cIcon class="me-2" name="cilAccountLogout"></svg>
+            Déconnexion Keycloak
+          </button>
+        </li>
+      } @else {
+        <li>
+          <button cDropdownItem type="button" (click)="auth.login()">
+            <svg cIcon class="me-2" name="cilLockLocked"></svg>
+            Connexion Keycloak
+          </button>
+        </li>
+      }
     </ul>
   </c-dropdown>
 </ng-template>

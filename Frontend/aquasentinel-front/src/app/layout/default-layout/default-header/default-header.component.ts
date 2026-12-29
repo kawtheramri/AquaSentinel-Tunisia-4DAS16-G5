@@ -47,6 +47,7 @@ import {
 } from '@coreui/angular';
 
 import { IconDirective } from '@coreui/icons-angular';
+import { KeycloakAuthService } from '../../../core/auth/keycloak-auth.service';
 
 @Component({
   selector: 'app-default-header',
@@ -83,6 +84,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
 
   readonly #colorModeService = inject(ColorModeService);
   readonly colorMode = this.#colorModeService.colorMode;
+  readonly auth = inject(KeycloakAuthService);
 
   readonly colorModes = [
     { name: 'light', text: 'Light', icon: 'cilSun' },
