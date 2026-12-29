@@ -10,9 +10,11 @@ import entity.enums.MaintenanceStatus;
 import entity.enums.Priority;
 import entity.enums.ReservationStatus;
 import event.InterventionCompleted;
+import event.MaintenanceStatusChanged;
 import exception.BusinessException;
 import exception.ResourceNotFoundException;
 import messaging.RabbitEventPublisher;
+import messaging.RabbitMqConfig;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +61,41 @@ public class InterventionCompletionService {
                 request.getBuildingId(), dto.result().name(), consumed.stream()
                 .map(p -> new InterventionCompleted.ConsumedPart(p.getPartReference(), p.getQuantity())).toList(), completedAt);
         publisher.publish("intervention.completed", event);
+        publisher.publishWithoutTypeId(
+                RabbitMqConfig.MAINTENANCE_STATUS_CHANGED_ROUTING_KEY,
+                new MaintenanceStatusChanged(
+                        UUID.randomUUID().toString(),
+                        request.getId(),
+                        old.name(),
+                        MaintenanceStatus.COMPLETED.name(),
+                        completedAt,
+                        consumed.stream()
+                                .map(p -> new MaintenanceStatusChanged.PartUsage(p.getPartReference(), p.getQuantity()))
+                                .toList()));
         if (dto.result()==CompleteInterventionDTO.Result.FAILED) createFollowUp(request);
+        return maintenanceService.getById(id);
+    }
+
+    @Transactional(noRollbackFor=BusinessException.class)
+    public MaintenanceRequestResponseDTO cancel(Long id, String reason) {
+        MaintenanceRequest request=requests.findById(id).orElseThrow(() -> new ResourceNotFoundException("MaintenanceRequest " + id + " introuvable"));
+        if (request.getStatus()==MaintenanceStatus.COMPLETED || request.getStatus()==MaintenanceStatus.CANCELLED)
+            throw new BusinessException(HttpStatus.CONFLICT, "Impossible d'annuler une intervention " + request.getStatus().name());
+        MaintenanceStatus old=request.getStatus();
+        LocalDateTime changedAt=LocalDateTime.now();
+        request.setStatus(MaintenanceStatus.CANCELLED);
+        String description=(reason!=null && !reason.isBlank()) ? "Annulation: " + reason.trim() : "Annulation";
+        appendHistory(request, old, MaintenanceStatus.CANCELLED, description);
+        requests.save(request);
+        publisher.publishWithoutTypeId(
+                RabbitMqConfig.MAINTENANCE_STATUS_CHANGED_ROUTING_KEY,
+                new MaintenanceStatusChanged(
+                        UUID.randomUUID().toString(),
+                        request.getId(),
+                        old.name(),
+                        MaintenanceStatus.CANCELLED.name(),
+                        changedAt,
+                        List.of()));
         return maintenanceService.getById(id);
     }
 

@@ -34,6 +34,11 @@ public class MaintenanceRequestController {
         return completionService.complete(id, dto);
     }
 
+    @PostMapping("/{id}/cancel")
+    public MaintenanceRequestResponseDTO cancel(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        return completionService.cancel(id, reason);
+    }
+
     @PostMapping("/from-alert/{leakDetectionId}")
     public ResponseEntity<MaintenanceRequestResponseDTO> fromAlert(@PathVariable String leakDetectionId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(workflowService.fromAlert(leakDetectionId));

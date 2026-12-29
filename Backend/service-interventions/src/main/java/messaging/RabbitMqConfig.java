@@ -28,6 +28,7 @@ public class RabbitMqConfig {
     public static final String TECHNICIAN_UNAVAILABLE_QUEUE="interventions.technician-unavailable";
     public static final String TECHNICIAN_UNAVAILABLE_ROUTING_KEY="user.technician.unavailable";
     public static final String INTERVENTION_REASSIGNED_ROUTING_KEY="intervention.reassigned";
+    public static final String MAINTENANCE_STATUS_CHANGED_ROUTING_KEY="maintenance.status.changed";
     @Bean TopicExchange aquaSentinelEventsExchange() { return new TopicExchange(EXCHANGE, true, false); }
     @Bean Queue leakAlertQueue() { return queueWithDlq(LEAK_QUEUE); }
     @Bean Queue leakAlertDlq() { return QueueBuilder.durable(LEAK_QUEUE+".dlq").build(); }

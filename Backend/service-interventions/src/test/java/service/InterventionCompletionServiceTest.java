@@ -9,9 +9,11 @@ import entity.enums.MaintenanceStatus;
 import entity.enums.Priority;
 import entity.enums.ReservationStatus;
 import event.InterventionCompleted;
+import event.MaintenanceStatusChanged;
 import exception.BusinessException;
 import exception.ResourceNotFoundException;
 import messaging.RabbitEventPublisher;
+import messaging.RabbitMqConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,6 +70,14 @@ class InterventionCompletionServiceTest {
         assertThat(event.getValue().leakDetectionId()).isEqualTo("L-22"); assertThat(event.getValue().result()).isEqualTo("SUCCESS");
         assertThat(event.getValue().parts()).containsExactly(new InterventionCompleted.ConsumedPart("VALVE",2));
         assertThat(event.getValue().completedAt()).isEqualTo(r.getCompletedAt()); assertThat(event.getValue().eventId()).isNotNull();
+        ArgumentCaptor<MaintenanceStatusChanged> statusEvent=ArgumentCaptor.forClass(MaintenanceStatusChanged.class);
+        verify(publisher).publishWithoutTypeId(eq(RabbitMqConfig.MAINTENANCE_STATUS_CHANGED_ROUTING_KEY),statusEvent.capture());
+        assertThat(statusEvent.getValue().eventId()).isNotBlank();
+        assertThat(statusEvent.getValue().maintenanceRequestId()).isEqualTo(22L);
+        assertThat(statusEvent.getValue().oldStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(statusEvent.getValue().newStatus()).isEqualTo("COMPLETED");
+        assertThat(statusEvent.getValue().changedAt()).isEqualTo(r.getCompletedAt());
+        assertThat(statusEvent.getValue().partsUsed()).containsExactly(new MaintenanceStatusChanged.PartUsage("VALVE",2));
     }
 
     @Test void completeRejectsStatusOtherThanInProgress() {
@@ -94,6 +104,47 @@ class InterventionCompletionServiceTest {
         assertThat(followUp.getBuildingId()).isEqualTo(8L);
         assertThat(followUp.getHistory()).singleElement().satisfies(h -> assertThat(h.getDescription()).contains("#22"));
         verify(publisher).publish(eq("intervention.completed"),any(InterventionCompleted.class));
+        verify(publisher).publishWithoutTypeId(eq(RabbitMqConfig.MAINTENANCE_STATUS_CHANGED_ROUTING_KEY),any(MaintenanceStatusChanged.class));
+    }
+
+    @Test void cancelTransitionsToCancelledAndPublishesMaintenanceStatusChanged() {
+        MaintenanceRequest r=request(); r.setStatus(MaintenanceStatus.ASSIGNED);
+        when(requests.findById(22L)).thenReturn(Optional.of(r));
+        when(requests.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(maintenanceService.getById(22L)).thenReturn(new MaintenanceRequestResponseDTO(22L,8L,"L-22",Priority.HIGH,
+                MaintenanceStatus.CANCELLED,LocalDate.now(),null,null,BigDecimal.ZERO,BigDecimal.ZERO,List.of(),List.of()));
+
+        service.cancel(22L,"Demande client");
+
+        assertThat(r.getStatus()).isEqualTo(MaintenanceStatus.CANCELLED);
+        assertThat(r.getHistory()).singleElement().satisfies(h -> {
+            assertThat(h.getOldStatus()).isEqualTo(MaintenanceStatus.ASSIGNED);
+            assertThat(h.getNewStatus()).isEqualTo(MaintenanceStatus.CANCELLED);
+            assertThat(h.getDescription()).isEqualTo("Annulation: Demande client");
+        });
+        InOrder order=inOrder(requests,publisher);
+        order.verify(requests).save(r);
+        ArgumentCaptor<MaintenanceStatusChanged> statusEvent=ArgumentCaptor.forClass(MaintenanceStatusChanged.class);
+        order.verify(publisher).publishWithoutTypeId(eq(RabbitMqConfig.MAINTENANCE_STATUS_CHANGED_ROUTING_KEY),statusEvent.capture());
+        assertThat(statusEvent.getValue().eventId()).isNotBlank();
+        assertThat(statusEvent.getValue().maintenanceRequestId()).isEqualTo(22L);
+        assertThat(statusEvent.getValue().oldStatus()).isEqualTo("ASSIGNED");
+        assertThat(statusEvent.getValue().newStatus()).isEqualTo("CANCELLED");
+        assertThat(statusEvent.getValue().changedAt()).isNotNull();
+        assertThat(statusEvent.getValue().partsUsed()).isEmpty();
+    }
+
+    @Test void cancelRejectsCompletedOrAlreadyCancelledRequests() {
+        MaintenanceRequest completed=request(); completed.setStatus(MaintenanceStatus.COMPLETED);
+        when(requests.findById(22L)).thenReturn(Optional.of(completed));
+        assertThatThrownBy(() -> service.cancel(22L,"dup"))
+                .isInstanceOfSatisfying(BusinessException.class,e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        MaintenanceRequest cancelled=request(); cancelled.setStatus(MaintenanceStatus.CANCELLED);
+        when(requests.findById(22L)).thenReturn(Optional.of(cancelled));
+        assertThatThrownBy(() -> service.cancel(22L,"dup"))
+                .isInstanceOfSatisfying(BusinessException.class,e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verifyNoInteractions(publisher);
     }
 
     private PartUsage part(String ref,int quantity,String price,ReservationStatus status,MaintenanceRequest r) {

@@ -16,4 +16,16 @@ public class RabbitEventPublisher {
             });
         } else rabbitTemplate.convertAndSend(RabbitMqConfig.EXCHANGE, routingKey, event);
     }
+
+    public void publishWithoutTypeId(String routingKey, Object event) {
+        Runnable send = () -> rabbitTemplate.convertAndSend(RabbitMqConfig.EXCHANGE, routingKey, event, message -> {
+            message.getMessageProperties().getHeaders().remove("__TypeId__");
+            return message;
+        });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { send.run(); }
+            });
+        } else send.run();
+    }
 }
