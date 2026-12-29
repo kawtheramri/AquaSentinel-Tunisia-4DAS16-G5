@@ -1,23 +1,37 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
 import {
-  BillEstimate, Correction, LeakShare, Measurement, MeasurementInput, PeriodType, SilentMeters, Summary
+  BillEstimate, Correction, LastIndex, LeakShare, Measurement, MeasurementInput, PeriodType,
+  SilentMeters, Summary, WaterEvents
 } from './water.model';
 
 @Injectable({ providedIn: 'root' })
 export class WaterService {
   private http = inject(HttpClient);
+  private auth = inject(KeycloakAuthService);
+
+  // le backend renvoie 403 aux autres rôles : on cache les boutons d'écriture
+  readonly canWrite = computed(() => this.auth.hasAnyRole(['ADMIN', 'GESTIONNAIRE']));
   private measurements = '/api/measurements'; // toujours via la Gateway
   private summaries = '/api/summaries';
 
   // ----- Relevés -----
-  getMeasurements(): Observable<Measurement[]> {
-    return this.http.get<Measurement[]>(this.measurements);
+  getMeasurements(buildingId: number | null): Observable<Measurement[]> {
+    return this.http.get<Measurement[]>(this.measurements, { params: byBuilding(buildingId) });
   }
 
   createMeasurement(m: MeasurementInput): Observable<Measurement> {
     return this.http.post<Measurement>(this.measurements, m);
+  }
+
+  updateMeasurement(id: number, m: MeasurementInput): Observable<Measurement> {
+    return this.http.put<Measurement>(`${this.measurements}/${id}`, m);
+  }
+
+  lastIndex(meterRef: string): Observable<LastIndex> {
+    return this.http.get<LastIndex>(`${this.measurements}/meters/${encodeURIComponent(meterRef)}/last`);
   }
 
   deleteMeasurement(id: number): Observable<void> {
@@ -33,8 +47,8 @@ export class WaterService {
   }
 
   // ----- Bilans -----
-  getSummaries(): Observable<Summary[]> {
-    return this.http.get<Summary[]>(this.summaries);
+  getSummaries(buildingId: number | null): Observable<Summary[]> {
+    return this.http.get<Summary[]>(this.summaries, { params: byBuilding(buildingId) });
   }
 
   computeSummary(buildingId: number, periodType: PeriodType, periodStart: string): Observable<Summary> {
@@ -59,6 +73,19 @@ export class WaterService {
   silentMeters(days: number): Observable<SilentMeters> {
     return this.http.get<SilentMeters>(`${this.measurements}/silent-meters`, { params: { days } });
   }
+
+  // ----- Événements et instances -----
+  events(): Observable<WaterEvents> {
+    return this.http.get<WaterEvents>(`${this.measurements}/events`);
+  }
+
+  ping(): Observable<string> {
+    return this.http.get(`${this.measurements}/ping`, { responseType: 'text' });
+  }
+}
+
+function byBuilding(buildingId: number | null): HttpParams {
+  return buildingId ? new HttpParams().set('buildingId', buildingId) : new HttpParams();
 }
 
 /** Date et heure locales au format des champs du navigateur (yyyy-MM-ddTHH:mm). */
