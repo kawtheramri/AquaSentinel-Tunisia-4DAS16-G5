@@ -8,6 +8,7 @@ import com.aquasentinel.servicedetectionfuites.model.DetectionStatus;
 import com.aquasentinel.servicedetectionfuites.model.LeakDetection;
 import com.aquasentinel.servicedetectionfuites.repository.LeakDetectionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -269,6 +270,7 @@ public class RepairOrReplaceService {
         return Math.round(v * 10) / 10.0;
     }
 
+    @Schema(name = "RepairOrReplaceResult", description = "Décision réparer ou remplacer")
     public record Result(Long buildingId, String decision, String argument,
                          int leaksLast12Months, Double averageIntervalDays, String intervalTrend,
                          Double waterLostM3, Double waterPriceTndPerM3, Double waterCostTnd,

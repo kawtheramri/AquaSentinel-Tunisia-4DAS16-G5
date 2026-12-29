@@ -5,6 +5,7 @@ import com.aquasentinel.servicedetectionfuites.client.MaintenanceClient;
 import com.aquasentinel.servicedetectionfuites.model.DetectionStatus;
 import com.aquasentinel.servicedetectionfuites.model.LeakDetection;
 import com.aquasentinel.servicedetectionfuites.repository.LeakDetectionRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -114,6 +115,7 @@ public class DiagnosticService {
                 active.size(), overdue, sources);
     }
 
+    @Schema(name = "DiagnosticResult", description = "Diagnostic d'un bâtiment")
     public record Result(Long buildingId, String buildingName, String verdict, String recommendation,
                          int openLeaks, double lossM3Day, Double lossPctOfBaseline,
                          String driftVerdict, Double driftVariationPct,
