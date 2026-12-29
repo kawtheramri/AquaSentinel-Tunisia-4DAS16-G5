@@ -1,5 +1,6 @@
 package messaging;
 
+import com.aquasentinel.serviceinterventions.config.RabbitJwtPropagation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
@@ -13,6 +14,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.retry.interceptor.RetryOperationsInterceptor;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import java.util.HashMap;
 import java.util.Map;
@@ -47,7 +50,9 @@ public class RabbitMqConfig {
     }
     @Bean MessageConverter rabbitMessageConverter(ObjectMapper objectMapper) { return new Jackson2JsonMessageConverter(objectMapper); }
     @Bean RabbitTemplate rabbitTemplate(ConnectionFactory cf, MessageConverter converter) {
-        RabbitTemplate template=new RabbitTemplate(cf); template.setMessageConverter(converter); return template;
+        RabbitTemplate template=new RabbitTemplate(cf); template.setMessageConverter(converter);
+        template.setBeforePublishPostProcessors(RabbitJwtPropagation.publishPostProcessor());
+        return template;
     }
     @Bean RetryOperationsInterceptor rabbitRetryInterceptor(
             @Value("${interventions.rabbit.retry.max-attempts:4}") int maxAttempts,
@@ -56,10 +61,12 @@ public class RabbitMqConfig {
                 .backOffOptions(initialInterval, 2.0, 10000).recoverer(new RejectAndDontRequeueRecoverer()).build();
     }
     @Bean SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
-            ConnectionFactory cf, MessageConverter converter, RetryOperationsInterceptor retry) {
+            ConnectionFactory cf, MessageConverter converter, RetryOperationsInterceptor retry,
+            JwtDecoder jwtDecoder, JwtAuthenticationConverter jwtAuthConverter) {
         SimpleRabbitListenerContainerFactory factory=new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(cf); factory.setMessageConverter(converter);
-        factory.setAdviceChain(retry); factory.setDefaultRequeueRejected(false);
+        factory.setAdviceChain(RabbitJwtPropagation.listenerAdvice(jwtDecoder, jwtAuthConverter), retry);
+        factory.setDefaultRequeueRejected(false);
         return factory;
     }
 }
