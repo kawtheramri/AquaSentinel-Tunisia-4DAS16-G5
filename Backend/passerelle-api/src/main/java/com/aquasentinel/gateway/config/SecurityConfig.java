@@ -57,7 +57,7 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .cors(Customizer.withDefaults())
                 .authorizeExchange(ex -> ex
-                        .pathMatchers("/actuator/health", "/actuator/info", "/docs/**",
+                        .pathMatchers("/actuator/health", "/actuator/info", "/actuator/metrics", "/actuator/metrics/**", "/docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/graphiql/**", "/fallback/**").permitAll()
                         .pathMatchers("/api/users/**", "/api/roles/**").hasRole("ADMIN")

@@ -27,8 +27,8 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:8080/*", "http://localhost:8099/*", "http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:8080", "http://localhost:8099", "http://localhost:4200"]
+      "redirectUris": ["http://localhost:8080/*", "http://localhost:8090/*", "http://localhost:8099/*", "http://localhost:4200/*", "http://localhost:4300/*"],
+      "webOrigins": ["http://localhost:8080", "http://localhost:8090", "http://localhost:8099", "http://localhost:4200", "http://localhost:4300"]
     },
     {
       "clientId": "aquasentinel-front",
@@ -39,8 +39,8 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "attributes": { "pkce.code.challenge.method": "S256" },
-      "redirectUris": ["http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:4200"]
+      "redirectUris": ["http://localhost:4200/*", "http://localhost:4300/*"],
+      "webOrigins": ["http://localhost:4200", "http://localhost:4300"]
     }
   ],
   "clientScopes": [
