@@ -1,6 +1,20 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
+
+// mêmes rôles que la Gateway (SecurityConfig)
+export const ROLES = {
+  utilisateurs: ['ADMIN'],
+  interventions: ['ADMIN', 'TECHNICIEN'],
+  pieces: ['ADMIN', 'TECHNICIEN'],
+  facturation: ['ADMIN', 'AGENT_FACTURATION']
+};
 
 export const routes: Routes = [
+  {
+    path: 'connexion',
+    loadComponent: () => import('./core/auth/connexion.component').then(m => m.ConnexionComponent),
+    data: { title: 'Connexion' }
+  },
   {
     path: '',
     redirectTo: 'dashboard',
@@ -12,7 +26,13 @@ export const routes: Routes = [
     data: {
       title: 'Home'
     },
+    canActivateChild: [authGuard],
     children: [
+      {
+        path: 'acces-refuse',
+        loadComponent: () => import('./core/auth/acces-refuse.component').then(m => m.AccesRefuseComponent),
+        data: { title: 'Accès refusé' }
+      },
       {
         path: 'dashboard',
         loadComponent: () => import('./features/accueil/accueil.component').then(m => m.AccueilComponent),
@@ -21,7 +41,7 @@ export const routes: Routes = [
       {
         path: 'utilisateurs',
         loadComponent: () => import('./features/utilisateurs/utilisateurs.component').then(m => m.UtilisateursComponent),
-        data: { title: 'Utilisateurs' }
+        data: { title: 'Utilisateurs', roles: ROLES.utilisateurs }
       },
       {
         path: 'consommation',
@@ -36,17 +56,17 @@ export const routes: Routes = [
       {
         path: 'interventions',
         loadComponent: () => import('./features/interventions/interventions.component').then(m => m.InterventionsComponent),
-        data: { title: 'Interventions' }
+        data: { title: 'Interventions', roles: ROLES.interventions }
       },
       {
         path: 'batiments',
         loadChildren: () => import('./features/batiments/routes').then((m) => m.routes)
       },
-      { path: 'facturation', loadComponent: () => import('./features/facturation/facturation.component').then(m => m.FacturationComponent), data: { title: 'Facturation' } },
+      { path: 'facturation', loadComponent: () => import('./features/facturation/facturation.component').then(m => m.FacturationComponent), data: { title: 'Facturation', roles: ROLES.facturation } },
       {
         path: 'pieces',
         loadComponent: () => import('./features/pieces/pieces.component').then(m => m.PiecesComponent),
-        data: { title: 'Pièces de rechange' }
+        data: { title: 'Pièces de rechange', roles: ROLES.pieces }
       },
       {
         path: 'components',

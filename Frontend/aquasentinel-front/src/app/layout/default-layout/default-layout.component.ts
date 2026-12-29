@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { NgScrollHoverVisibility } from 'ngx-scrollbar/addons';
@@ -17,6 +17,8 @@ import {
 
 import { DefaultFooterComponent, DefaultHeaderComponent } from './';
 import { navItems } from './_nav';
+import { ROLES } from '../../app.routes';
+import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
 
 function isOverflown(element: HTMLElement) {
   return (
@@ -48,5 +50,11 @@ function isOverflown(element: HTMLElement) {
   ]
 })
 export class DefaultLayoutComponent {
-  public navItems = [...navItems];
+  private auth = inject(KeycloakAuthService);
+
+  // on cache les pages interdites au rôle connecté
+  readonly navItems = computed(() => navItems.filter(item => {
+    const page = String(item.url ?? '').slice(1) as keyof typeof ROLES;
+    return this.auth.hasAnyRole(ROLES[page]);
+  }));
 }
