@@ -38,7 +38,7 @@ class MaintenanceRequestServiceTest {
     RestClientStub remote;
     MaintenanceRequestService service;
 
-    @BeforeEach void setUp() { remote=new RestClientStub(); service=new MaintenanceRequestService(requests, assignments, usages, history, remote.builder()); }
+    @BeforeEach void setUp() { remote=new RestClientStub(); service=new MaintenanceRequestService(requests, assignments, usages, history, remote.builder(), new InterventionMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())); }
 
     private MaintenanceRequest request(MaintenanceStatus status) {
         MaintenanceRequest r=new MaintenanceRequest(); r.setId(41L); r.setBuildingId(7L); r.setStatus(status);

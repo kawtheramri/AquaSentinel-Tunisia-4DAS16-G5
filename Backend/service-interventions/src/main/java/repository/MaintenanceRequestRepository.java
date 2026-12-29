@@ -22,6 +22,8 @@ public interface MaintenanceRequestRepository
 
     boolean existsByBuildingIdAndCreatedAtAfter(Long buildingId, LocalDateTime after);
 
+    Long countByStatus(MaintenanceStatus status);
+
     List<MaintenanceRequest> findDistinctByStatusAndParts_PartReferenceAndParts_ReservationStatus(
             MaintenanceStatus status, String partReference, entity.enums.ReservationStatus reservationStatus);
 }

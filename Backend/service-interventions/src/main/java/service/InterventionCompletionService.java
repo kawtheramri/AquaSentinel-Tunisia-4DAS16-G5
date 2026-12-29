@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.MaintenanceRequestRepository;
+import service.InterventionMetrics;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,8 +32,11 @@ public class InterventionCompletionService {
     private final MaintenanceRequestRepository requests;
     private final MaintenanceRequestService maintenanceService;
     private final RabbitEventPublisher publisher;
+    private final InterventionMetrics metrics;
     public InterventionCompletionService(MaintenanceRequestRepository requests, MaintenanceRequestService maintenanceService,
-            RabbitEventPublisher publisher) { this.requests=requests; this.maintenanceService=maintenanceService; this.publisher=publisher; }
+            RabbitEventPublisher publisher, InterventionMetrics metrics) {
+        this.requests=requests; this.maintenanceService=maintenanceService; this.publisher=publisher; this.metrics=metrics;
+    }
 
     @Transactional(noRollbackFor=BusinessException.class)
     public MaintenanceRequestResponseDTO complete(Long id, CompleteInterventionDTO dto) {
@@ -56,6 +60,7 @@ public class InterventionCompletionService {
         report.setMaintenanceRequest(request); request.setReport(report);
         appendHistory(request, old, MaintenanceStatus.COMPLETED, "Clôture: " + dto.result().name());
         requests.save(request);
+        metrics.interventionCompleted(dto.result());
 
         InterventionCompleted event=new InterventionCompleted(UUID.randomUUID(), request.getId(), request.getLeakDetectionId(),
                 request.getBuildingId(), dto.result().name(), consumed.stream()

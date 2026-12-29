@@ -36,7 +36,7 @@ class InterventionCompletionServiceTest {
     @Mock MaintenanceRequestService maintenanceService;
     @Mock RabbitEventPublisher publisher;
     InterventionCompletionService service;
-    @BeforeEach void setUp() { service=new InterventionCompletionService(requests,maintenanceService,publisher); }
+    @BeforeEach void setUp() { service=new InterventionCompletionService(requests,maintenanceService,publisher,new InterventionMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())); }
     private MaintenanceRequest request() {
         MaintenanceRequest r=new MaintenanceRequest(); r.setId(22L); r.setBuildingId(8L); r.setLeakDetectionId("L-22");
         r.setStatus(MaintenanceStatus.IN_PROGRESS); r.setPriority(Priority.HIGH); r.setScheduledDate(LocalDate.now()); return r;

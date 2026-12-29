@@ -27,11 +27,13 @@ import repository.StatusHistoryRepository;
 import exception.ResourceNotFoundException;
 import exception.BusinessException;
 import repository.MaintenanceRequestRepository;
+import service.InterventionMetrics;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.EnumMap;
 import java.util.List;
 
 @Service
@@ -44,6 +46,7 @@ public class MaintenanceRequestService {
     private final PartUsageRepository partUsageRepository;
     private final StatusHistoryRepository historyRepository;
     private final RestClient.Builder restClientBuilder;
+    private final InterventionMetrics metrics;
 
     private static final List<MaintenanceStatus> ACTIVE = List.of(MaintenanceStatus.ASSIGNED, MaintenanceStatus.IN_PROGRESS);
 
@@ -182,10 +185,10 @@ public class MaintenanceRequestService {
         h.setMaintenanceRequest(m);
         m.getHistory().add(h);
 
-        return toDto(repository.save(m));
-    }
-
-    @Transactional(readOnly = true)
+        MaintenanceRequest saved = repository.save(m);
+        metrics.interventionCreated(dto.priority());
+        return toDto(saved);
+    }    @Transactional(readOnly = true)
     public List<MaintenanceRequestResponseDTO> getAll() {
         return repository.findAll().stream().map(this::toDto).toList();
     }

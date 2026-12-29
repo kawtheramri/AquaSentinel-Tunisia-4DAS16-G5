@@ -282,3 +282,10 @@ docker images --filter reference=service-interventions
 - **Le mot de passe MySQL par défaut est vide** (valeur locale conservée). En Docker, utilisez `DB_PASSWORD` pour définir un mot de passe si nécessaire.
 - **RabbitMQ n'est pas sur le réseau `backend_default`** : utilisez `host.docker.internal:5672` depuis le conteneur.
 - **Pas de publication sur Docker Hub** sans autorisation explicite.
+- ## Monitoring (Prometheus + Grafana)
+
+- Prometheus : http://localhost:9090 (page Status > Targets : les 3 réplicas doivent être UP)
+- Grafana : http://localhost:3000 (identifiants dans .env, par défaut admin / admin), tableau de bord « interventions »
+- Métriques : /actuator/prometheus sur chaque réplica ; métriques métier interventions_created_total, interventions_completed_total et interventions_by_status.
+- Générer du trafic : utiliser le front ou la Gateway (les réplicas n'ont pas de port hôte).
+- Démonstration de tolérance aux pannes : `docker stop <conteneur d'un réplica>`, observer le tableau de bord, puis `docker start <conteneur>`.

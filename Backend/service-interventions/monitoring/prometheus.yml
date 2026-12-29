@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "service-interventions"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - service-interventions-1:8085
+        labels:
+          instance: "replica-1"
+      - targets:
+          - service-interventions-2:8085
+        labels:
+          instance: "replica-2"
+      - targets:
+          - service-interventions-3:8085
+        labels:
+          instance: "replica-3"
