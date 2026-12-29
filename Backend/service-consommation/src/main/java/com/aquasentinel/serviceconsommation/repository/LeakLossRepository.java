@@ -8,4 +8,6 @@ import java.util.List;
 public interface LeakLossRepository extends JpaRepository<LeakLoss, String> {
 
     List<LeakLoss> findByBuildingId(Long buildingId);
+
+    List<LeakLoss> findTop20ByOrderByResolvedAtDesc();
 }
