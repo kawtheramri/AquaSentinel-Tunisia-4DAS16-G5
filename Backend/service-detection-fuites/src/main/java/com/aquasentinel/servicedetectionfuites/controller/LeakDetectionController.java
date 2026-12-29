@@ -47,9 +47,10 @@ public class LeakDetectionController {
     }
 
     @Operation(summary = "Créer une fuite",
-            description = "Le service calcule la perte, le niveau de risque, la date et le statut NEW.")
+            description = "Le service calcule la perte, le niveau de risque, la date et le statut NEW. "
+                    + "Sans measurementId, il génère un identifiant : MANUEL- suivi d'un UUID.")
     @ApiResponse(responseCode = "201", description = "Fuite créée")
-    @ApiResponse(responseCode = "400", description = "Méthode de détection manquante ou JSON invalide",
+    @ApiResponse(responseCode = "400", description = "method, measuredValue ou expectedValue manquant, method inconnue ou JSON invalide",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "409", description = "Ce relevé (measurementId) a déjà été analysé",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
@@ -62,7 +63,7 @@ public class LeakDetectionController {
     @Operation(summary = "Modifier une fuite",
             description = "Recalcule la perte et le risque, et remet le statut à NEW. measurementId n'est pas modifié.")
     @ApiResponse(responseCode = "200", description = "Fuite modifiée")
-    @ApiResponse(responseCode = "400", description = "JSON invalide",
+    @ApiResponse(responseCode = "400", description = "method, measuredValue ou expectedValue manquant, method inconnue ou JSON invalide",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "Fuite introuvable",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))

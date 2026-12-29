@@ -8,7 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -34,11 +36,12 @@ public class LeakDetectionService {
     }
 
     public LeakDetection create(LeakDetection leak) {
-        if (leak.getMeasurementId() != null && leakRepo.existsByMeasurementId(leak.getMeasurementId())) {
+        checkRequiredFields(leak);
+        if (leak.getMeasurementId() == null || leak.getMeasurementId().isBlank()) {
+            // saisie manuelle sans relevé : l'index unique impose une valeur différente à chaque fuite
+            leak.setMeasurementId("MANUEL-" + UUID.randomUUID());
+        } else if (leakRepo.existsByMeasurementId(leak.getMeasurementId())) {
             throw new ConflictException("Ce relevé a déjà été analysé : " + leak.getMeasurementId());
-        }
-        if (leak.getMethod() == null) {
-            throw new IllegalArgumentException("La méthode de détection est obligatoire");
         }
         // association logique avec la règle active de cette méthode
         ruleRepo.findFirstByMethodAndActiveTrue(leak.getMethod())
@@ -57,7 +60,8 @@ public class LeakDetectionService {
         if (leak.getStatus() == DetectionStatus.RESOLVED) {
             throw new ConflictException("Une fuite résolue ne peut plus être modifiée");
         }
-        leak.setBuildingId(data.getBuildingId());
+        checkRequiredFields(data);
+        leak.setBuildingId(data.getBuildingId());   // measurementId garde son ancienne valeur
         leak.setMethod(data.getMethod());
         leak.setMeasuredValue(data.getMeasuredValue());
         leak.setExpectedValue(data.getExpectedValue());
@@ -101,6 +105,16 @@ public class LeakDetectionService {
     }
 
     // ---------- Méthodes internes ----------
+    private static void checkRequiredFields(LeakDetection leak) {
+        List<String> missing = new ArrayList<>();
+        if (leak.getMethod() == null) missing.add("method");
+        if (leak.getMeasuredValue() == null) missing.add("measuredValue");
+        if (leak.getExpectedValue() == null) missing.add("expectedValue");
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Champ(s) obligatoire(s) manquant(s) : " + String.join(", ", missing));
+        }
+    }
+
     private LeakDetection changeStatus(LeakDetection leak, DetectionStatus newStatus,
                                        Long verifiedBy, String comment) {
         DetectionStatus old = leak.getStatus();

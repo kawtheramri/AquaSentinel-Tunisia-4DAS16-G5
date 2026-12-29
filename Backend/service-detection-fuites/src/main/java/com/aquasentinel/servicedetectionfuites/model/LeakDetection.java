@@ -24,7 +24,7 @@ public class LeakDetection {
     @Schema(description = "Identifiant du bâtiment", example = "1")
     @Indexed
     private Long buildingId;              // réf. Building.id
-    @Schema(description = "Identifiant du relevé, unique : un relevé donne une seule fuite", example = "REL-2026-001")
+    @Schema(description = "Identifiant du relevé, unique : un relevé donne une seule fuite. Facultatif : s'il manque, le service génère MANUEL- suivi d'un UUID", example = "REL-2026-001")
     @Indexed(unique = true)
     private String measurementId;         // réf. WaterMeasurement.id (1 relevé = 1 analyse)
     @Schema(description = "Identifiant de l'intervention liée", example = "12")
