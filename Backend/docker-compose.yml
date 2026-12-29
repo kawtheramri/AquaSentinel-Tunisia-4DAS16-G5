@@ -5,7 +5,7 @@
 # Arreter : docker compose -f docker-compose.s8.yml down      (les donnees restent)
 # Ordre   : bases + RabbitMQ + Eureka 1 -> Eureka 2 + instances 1 -> instances 2 -> Gateway
 # ============================================================
-name: projet-web-distribue
+name: aquasentinel
 
 # ---------- Blocs reutilises ----------
 x-mysql: &mysql
@@ -235,7 +235,7 @@ services:
   # ---------- Detection de fuites : random ----------
   fuites-1:
     <<: *service
-    image: kawtherrrr/service-detection-fuites:1.0
+    image: kawtherrrr/service-detection-fuites:2.2
     environment: &fuites-env
       <<: *java
       SERVER_PORT: "8084"
@@ -253,7 +253,7 @@ services:
 
   fuites-2:
     <<: *service
-    image: kawtherrrr/service-detection-fuites:1.0
+    image: kawtherrrr/service-detection-fuites:2.2
     environment:
       <<: *fuites-env
       SERVER_PORT: "8094"
@@ -266,7 +266,7 @@ services:
   # ---------- Consommation : round robin ----------
   consommation-1:
     <<: *service
-    image: yasminemaatougui/service-consommation:1.0
+    image: yasminemaatougui/service-consommation:2.0
     environment: &consommation-env
       <<: *java
       SERVER_PORT: "8083"
@@ -286,7 +286,7 @@ services:
 
   consommation-2:
     <<: *service
-    image: yasminemaatougui/service-consommation:1.0
+    image: yasminemaatougui/service-consommation:2.0
     environment:
       <<: *consommation-env
       SERVER_PORT: "8093"
@@ -374,7 +374,7 @@ services:
   #   docker compose -f docker-compose.s8.yml --profile utilisateurs up -d
   utilisateurs:
     <<: *service
-    image: manarfares/service-utilisateurs:1.0
+    image: kawtherrrr/service-utilisateurs:2.0
     environment:
       <<: *java
       SERVER_PORT: "8082"
@@ -417,7 +417,7 @@ services:
   # ==========================================================
   gateway:
     <<: *service
-    image: kawtherrrr/passerelle-api:1.0
+    image: kawtherrrr/passerelle-api:2.0
     ports: ["${GATEWAY_PORT:-8090}:8080"]
     environment:
       <<: *java
@@ -433,7 +433,7 @@ services:
 
   front:
     <<: *service
-    image: kawtherrrr/aquasentinel-front:1.0
+    image: kawtherrrr/aquasentinel-front:2.0
     build: ../Frontend/aquasentinel-front
     ports: ["${FRONT_PORT:-4300}:80"]
     environment: { TZ: Africa/Tunis }
