@@ -27,6 +27,7 @@ public class ConsumptionSummaryController {
     private final BillEstimateService billEstimateService;
 
     @Operation(summary = "Liste des bilans (filtre par batiment possible)")
+    @ApiResponse(responseCode = "200", description = "Liste des bilans")
     @GetMapping
     public List<ConsumptionSummary> getAll(@RequestParam(required = false) Long buildingId) {
         return buildingId == null ? service.findAll() : service.findByBuilding(buildingId);
@@ -42,6 +43,8 @@ public class ConsumptionSummaryController {
 
     // ex : POST /api/summaries/compute?buildingId=1&periodType=MONTH&periodStart=2026-11-01
     @Operation(summary = "Calculer le bilan d'un batiment sur une periode")
+    @ApiResponse(responseCode = "200", description = "Bilan calcule")
+    @ApiResponse(responseCode = "400", description = "Parametre invalide")
     @PostMapping("/compute")
     public ConsumptionSummary compute(@RequestParam Long buildingId,
                                       @RequestParam PeriodType periodType,
@@ -72,6 +75,8 @@ public class ConsumptionSummaryController {
     }
 
     @Operation(summary = "Supprimer un bilan")
+    @ApiResponse(responseCode = "204", description = "Bilan supprime")
+    @ApiResponse(responseCode = "404", description = "Bilan introuvable")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

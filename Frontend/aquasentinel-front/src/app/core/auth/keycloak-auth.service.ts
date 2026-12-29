@@ -17,13 +17,15 @@ interface JwtPayload {
 
 const STORAGE_ACCESS = 'aqs_kc_access_token';
 const STORAGE_REFRESH = 'aqs_kc_refresh_token';
+const STORAGE_ID = 'aqs_kc_id_token';
+const STORAGE_RETURN = 'aqs_kc_return_to';
 const STORAGE_VERIFIER = 'aqs_kc_pkce_verifier';
 const STORAGE_STATE = 'aqs_kc_pkce_state';
 
 /**
  * Service OAuth2 / OIDC PKCE (S256) pour Keycloak (sans dependance externe).
- * Non bloquant au demarrage : l'utilisateur se connecte explicitement via
- * le bouton du header (client public `aquasentinel-front`).
+ * Sans session, le guard ouvre directement la page de login Keycloak
+ * (client public `aquasentinel-front`).
  */
 @Injectable({ providedIn: 'root' })
 export class KeycloakAuthService {
@@ -35,6 +37,9 @@ export class KeycloakAuthService {
   readonly roles = signal<string[]>([]);
   readonly authenticated = computed(() => this.accessToken() !== null);
 
+  /** Vrai si on revient de Keycloak sans avoir pu ouvrir la session. */
+  loginFailed = false;
+
   private refreshToken: string | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,10 +47,23 @@ export class KeycloakAuthService {
     return `${window.location.origin}/`;
   }
 
-  async init(): Promise<void> {
+  private ready: Promise<void> | null = null;
+
+  /** Lance une seule fois ; le guard attend la fin avant de decider. */
+  init(): Promise<void> {
+    return (this.ready ??= this.restoreSession());
+  }
+
+  private async restoreSession(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
     const state = params.get('state');
+
+    if (params.has('error')) {
+      this.loginFailed = true;
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
 
     if (code) {
       const expectedState = sessionStorage.getItem(STORAGE_STATE);
@@ -53,12 +71,16 @@ export class KeycloakAuthService {
       sessionStorage.removeItem(STORAGE_STATE);
       sessionStorage.removeItem(STORAGE_VERIFIER);
       // Nettoie ?code=...&state=... de l'URL tout en conservant le hash Angular
-      const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+      // et revient sur la page demandee avant la connexion
+      const returnTo = sessionStorage.getItem(STORAGE_RETURN);
+      sessionStorage.removeItem(STORAGE_RETURN);
+      const cleanUrl = `${window.location.pathname}${returnTo ? '#' + returnTo : window.location.hash}`;
       window.history.replaceState({}, document.title, cleanUrl);
 
       if (verifier && (!expectedState || expectedState === state)) {
         await this.exchangeCodeForToken(code, verifier);
       }
+      this.loginFailed = !this.authenticated();
       return;
     }
 
@@ -77,13 +99,16 @@ export class KeycloakAuthService {
     }
   }
 
-  async login(): Promise<void> {
+  async login(returnTo?: string): Promise<void> {
     const verifier = this.randomString(64);
     const state = this.randomString(24);
     const challenge = await this.sha256Base64Url(verifier);
 
     sessionStorage.setItem(STORAGE_VERIFIER, verifier);
     sessionStorage.setItem(STORAGE_STATE, state);
+    if (returnTo?.startsWith('/')) {
+      sessionStorage.setItem(STORAGE_RETURN, returnTo);
+    }
 
     const url = new URL(`${this.issuer}/protocol/openid-connect/auth`);
     url.searchParams.set('client_id', this.clientId);
@@ -99,17 +124,26 @@ export class KeycloakAuthService {
 
   logout(): void {
     const wasAuthenticated = this.authenticated();
+    const idToken = sessionStorage.getItem(STORAGE_ID);
     this.clearSession();
     if (wasAuthenticated) {
       const url = new URL(`${this.issuer}/protocol/openid-connect/logout`);
       url.searchParams.set('client_id', this.clientId);
       url.searchParams.set('post_logout_redirect_uri', this.redirectUri);
+      if (idToken) {
+        url.searchParams.set('id_token_hint', idToken); // evite la page de confirmation de Keycloak
+      }
       window.location.assign(url.toString());
     }
   }
 
   hasRole(role: string): boolean {
     return this.roles().includes(role);
+  }
+
+  /** Vrai si aucun role n'est exige, ou si l'utilisateur en a au moins un. */
+  hasAnyRole(roles?: string[]): boolean {
+    return !roles || roles.some((role) => this.hasRole(role));
   }
 
   private async exchangeCodeForToken(code: string, verifier: string): Promise<void> {
@@ -131,6 +165,7 @@ export class KeycloakAuthService {
         return;
       }
       const tokens = (await res.json()) as TokenResponse;
+      this.saveIdToken(tokens);
       this.applyTokens(tokens.access_token, tokens.refresh_token ?? null, tokens.expires_in);
     } catch {
       this.clearSession();
@@ -154,9 +189,16 @@ export class KeycloakAuthService {
         return;
       }
       const tokens = (await res.json()) as TokenResponse;
+      this.saveIdToken(tokens);
       this.applyTokens(tokens.access_token, tokens.refresh_token ?? refreshToken, tokens.expires_in);
     } catch {
       this.clearSession();
+    }
+  }
+
+  private saveIdToken(tokens: TokenResponse): void {
+    if (tokens.id_token) {
+      sessionStorage.setItem(STORAGE_ID, tokens.id_token);
     }
   }
 
@@ -200,6 +242,7 @@ export class KeycloakAuthService {
     this.roles.set([]);
     sessionStorage.removeItem(STORAGE_ACCESS);
     sessionStorage.removeItem(STORAGE_REFRESH);
+    sessionStorage.removeItem(STORAGE_ID);
   }
 
   private decodeJwt(token: string): JwtPayload | null {

@@ -9,4 +9,6 @@ import java.util.List;
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
     List<OutboxEvent> findTop20ByStatusOrderByIdAsc(OutboxStatus status);
+
+    List<OutboxEvent> findTop20ByOrderByIdDesc();
 }

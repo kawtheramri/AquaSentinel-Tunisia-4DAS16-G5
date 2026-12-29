@@ -7,19 +7,21 @@ import {
 } from '@coreui/angular';
 import { describeError } from '../fuites/leak.service';
 import { localNow, WaterService } from './water.service';
-import { Correction, Measurement, MeasureSource, MeasureStatus, SOURCES } from './water.model';
+import { Correction, LastIndex, Measurement, MeasurementInput, MeasureSource, MeasureStatus, SOURCES } from './water.model';
 import { BilansComponent } from './bilans.component';
 import { AnalysesComponent } from './analyses.component';
+import { EvenementsComponent } from './evenements.component';
 
 /** Panneau ouvert sous une ligne du tableau. */
 type RowPanel = 'correct' | 'history' | 'delete';
-type Tab = 'releves' | 'bilans' | 'analyses';
+type Tab = 'releves' | 'bilans' | 'analyses' | 'evenements';
 
 @Component({
   selector: 'app-consommation',
   standalone: true,
   imports: [DatePipe, DecimalPipe, FormsModule, CardComponent, CardHeaderComponent, CardBodyComponent,
-            TableDirective, BadgeComponent, ButtonDirective, BilansComponent, AnalysesComponent],
+            TableDirective, BadgeComponent, ButtonDirective, BilansComponent, AnalysesComponent,
+            EvenementsComponent],
   template: `
   <ul class="nav nav-tabs mb-4" role="tablist">
     @for (t of tabs; track t.value) {
@@ -32,10 +34,11 @@ type Tab = 'releves' | 'bilans' | 'analyses';
   </ul>
 
   <div id="panel-releves" role="tabpanel" aria-labelledby="tab-releves" [hidden]="tab() !== 'releves'">
-  <c-card class="mb-4">
-    <c-card-header><strong>Nouveau relevé</strong></c-card-header>
+  @if (canWrite()) {
+  <c-card class="mb-4" id="water-form">
+    <c-card-header><strong>{{ editing() ? 'Modifier le relevé' : 'Nouveau relevé' }}</strong></c-card-header>
     <c-card-body>
-      <form class="row g-3 align-items-end" (ngSubmit)="create()">
+      <form class="row g-3 align-items-end" (ngSubmit)="save()">
         <div class="col-md-2"><label class="form-label" for="w-building">Bâtiment</label>
           <input id="w-building" name="buildingId" type="number" min="1" class="form-control" [(ngModel)]="buildingId" /></div>
         <div class="col-md-3"><label class="form-label" for="w-meter">Compteur</label>
@@ -48,13 +51,27 @@ type Tab = 'releves' | 'bilans' | 'analyses';
           <select id="w-source" name="source" class="form-select" [(ngModel)]="source">
             @for (s of sources; track s) { <option [value]="s">{{ s }}</option> }
           </select></div>
-        <div class="col-auto">
-          <button cButton type="submit" color="primary" [disabled]="saving()">Créer</button>
+        <div class="col-auto d-flex gap-2">
+          <button cButton type="submit" color="primary" [disabled]="saving()">{{ editing() ? 'Enregistrer' : 'Créer' }}</button>
+          @if (editing()) {
+            <button cButton type="button" color="secondary" variant="outline" (click)="resetForm()">Annuler</button>
+          } @else {
+            <button cButton type="button" color="info" variant="outline" (click)="showLastIndex()">Dernier index</button>
+          }
         </div>
       </form>
+      @if (lastIndex(); as last) {
+        <div class="small text-body-secondary mt-2">
+          Dernier index de {{ last.meterRef }} : {{ last.indexM3 | number:'1.0-3' }} m³
+          le {{ last.measuredAt | date:'dd/MM/yyyy HH:mm' }}
+        </div>
+      }
       @if (formError()) { <div class="alert alert-warning mt-3 mb-0" role="alert">{{ formError() }}</div> }
     </c-card-body>
   </c-card>
+  } @else {
+    <div class="alert alert-info">Lecture seule : il faut le rôle ADMIN ou GESTIONNAIRE pour modifier les relevés.</div>
+  }
 
   <c-card class="mb-4">
     <c-card-header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
@@ -63,6 +80,8 @@ type Tab = 'releves' | 'bilans' | 'analyses';
         <div class="small text-body-secondary">GET /api/measurements via la Gateway</div>
       </div>
       <div class="d-flex flex-wrap gap-2">
+        <input type="number" min="1" class="form-control form-control-sm" style="width: 8rem" placeholder="Bâtiment"
+               aria-label="Filtrer par bâtiment" id="w-filter" [ngModel]="building()" (ngModelChange)="building.set($event); load()" />
         @for (f of filters; track f.value) {
           <button cButton size="sm" [color]="filter() === f.value ? 'primary' : 'secondary'"
                   variant="outline" [active]="filter() === f.value" (click)="filter.set(f.value)">
@@ -98,9 +117,17 @@ type Tab = 'releves' | 'bilans' | 'analyses';
             <tr>
               <td colspan="7" class="pt-0">
                 <div class="d-flex flex-wrap gap-1">
-                  <button cButton size="sm" color="primary" variant="outline" (click)="open(m, 'correct')">Corriger</button>
+                  @if (canWrite()) {
+                    <button cButton size="sm" color="warning" variant="outline" (click)="open(m, 'correct')">Corriger</button>
+                  }
+                  <!-- un relevé INVALID se répare avec une correction -->
+                  @if (canWrite() && m.status !== 'INVALID') {
+                    <button cButton size="sm" color="primary" variant="outline" (click)="edit(m)">Modifier</button>
+                  }
                   <button cButton size="sm" color="info" variant="outline" (click)="open(m, 'history')">Historique</button>
-                  <button cButton size="sm" color="danger" variant="outline" (click)="open(m, 'delete')">Supprimer</button>
+                  @if (canWrite()) {
+                    <button cButton size="sm" color="danger" variant="outline" (click)="open(m, 'delete')">Supprimer</button>
+                  }
                 </div>
               </td>
             </tr>
@@ -163,16 +190,22 @@ type Tab = 'releves' | 'bilans' | 'analyses';
   <div id="panel-analyses" role="tabpanel" aria-labelledby="tab-analyses" [hidden]="tab() !== 'analyses'">
     <app-conso-analyses />
   </div>
+  <!-- @if : les événements sont rechargés à chaque ouverture de l'onglet -->
+  @if (tab() === 'evenements') {
+    <div id="panel-evenements" role="tabpanel" aria-labelledby="tab-evenements"><app-conso-evenements /></div>
+  }
   `,
   styles: `.water-row > td { border-bottom: 0; }`
 })
 export class ConsommationComponent implements OnInit {
   private service = inject(WaterService);
+  canWrite = this.service.canWrite;
 
   tabs: { label: string; value: Tab }[] = [
     { label: 'Relevés', value: 'releves' },
     { label: 'Bilans', value: 'bilans' },
-    { label: 'Analyses', value: 'analyses' }
+    { label: 'Analyses', value: 'analyses' },
+    { label: 'Événements', value: 'evenements' }
   ];
   tab = signal<Tab>('releves');
 
@@ -181,8 +214,11 @@ export class ConsommationComponent implements OnInit {
   error = signal('');
   message = signal('');
   filter = signal<MeasureStatus | 'ALL'>('ALL');
+  building = signal<number | null>(null);
 
-  // Formulaire
+  // Formulaire créer / modifier
+  editing = signal<Measurement | null>(null);
+  lastIndex = signal<LastIndex | null>(null);
   sources = SOURCES;
   saving = signal(false);
   formError = signal('');
@@ -214,7 +250,7 @@ export class ConsommationComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set('');
-    this.service.getMeasurements().subscribe({
+    this.service.getMeasurements(this.building()).subscribe({
       // les plus récents en premier
       next: data => {
         this.measurements.set(data.sort((a, b) => b.measuredAt.localeCompare(a.measuredAt)));
@@ -224,9 +260,43 @@ export class ConsommationComponent implements OnInit {
     });
   }
 
-  create(): void {
+  // ----- Créer et modifier -----
+  edit(m: Measurement): void {
+    this.editing.set(m);
+    this.buildingId.set(m.buildingId);
+    this.meterRef.set(m.meterRef);
+    this.indexM3.set(m.indexM3);
+    this.measuredAt.set(m.measuredAt.slice(0, 16));
+    this.source.set(m.source);
+    this.formError.set('');
+    this.lastIndex.set(null);
+    document.getElementById('water-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  resetForm(): void {
+    this.editing.set(null);
+    this.indexM3.set(null);
+    this.measuredAt.set(localNow());
+    this.source.set('MANUAL');
+    this.formError.set('');
+    this.lastIndex.set(null);
+  }
+
+  showLastIndex(): void {
+    const meterRef = this.meterRef().trim();
+    this.lastIndex.set(null);
+    this.formError.set('');
+    if (!meterRef) { this.formError.set('Indiquez la référence du compteur.'); return; }
+    this.service.lastIndex(meterRef).subscribe({
+      next: r => this.lastIndex.set(r),
+      error: e => this.formError.set(describeError(e))
+    });
+  }
+
+  save(): void {
     this.formError.set('');
     this.message.set('');
+    const editing = this.editing();
     const buildingId = this.buildingId();
     const meterRef = this.meterRef().trim();
     const indexM3 = this.indexM3();
@@ -236,16 +306,20 @@ export class ConsommationComponent implements OnInit {
     if (!this.measuredAt()) { this.formError.set('Indiquez la date du relevé.'); return; }
 
     this.saving.set(true);
-    this.service.createMeasurement({
-      buildingId, meterRef, indexM3, measuredAt: this.measuredAt(), source: this.source()
-    }).subscribe({
+    // date non modifiée : on garde celle du backend, avec les secondes
+    const sameDate = editing?.measuredAt.slice(0, 16) === this.measuredAt();
+    const input: MeasurementInput = {
+      buildingId, meterRef, indexM3, source: this.source(),
+      measuredAt: editing && sameDate ? editing.measuredAt : this.measuredAt(),
+      recordedBy: editing?.recordedBy
+    };
+    (editing ? this.service.updateMeasurement(editing.id, input) : this.service.createMeasurement(input)).subscribe({
       next: m => {
         this.saving.set(false);
-        this.indexM3.set(null);
-        this.measuredAt.set(localNow());
+        this.resetForm();
         this.message.set(m.status === 'INVALID'
           ? 'Relevé enregistré mais INVALID : l\'index est plus petit que le précédent.'
-          : `Relevé enregistré : ${m.consumptionM3} m³ consommés.`);
+          : `Relevé ${editing ? 'modifié' : 'enregistré'} : ${m.consumptionM3} m³ consommés.`);
         this.load();
       },
       error: e => { this.saving.set(false); this.formError.set(describeError(e)); }
@@ -292,7 +366,10 @@ export class ConsommationComponent implements OnInit {
     this.error.set('');
     this.saving.set(true);
     this.service.deleteMeasurement(m.id).subscribe({
-      next: () => this.actionDone('Relevé supprimé.'),
+      next: () => {
+        if (this.editing()?.id === m.id) this.resetForm();
+        this.actionDone('Relevé supprimé.');
+      },
       error: e => { this.saving.set(false); this.error.set(describeError(e)); }
     });
   }

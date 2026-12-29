@@ -40,6 +40,21 @@
       </div>
     </c-header-nav>
 
+    @if (auth.authenticated()) {
+      <div class="d-flex align-items-center gap-2 me-2">
+        <span class="d-none d-md-inline small">
+          {{ auth.username() }}
+          @if (auth.roles().length) {
+            <c-badge class="ms-1" color="primary">{{ auth.roles()[0] }}</c-badge>
+          }
+        </span>
+        <button cButton color="danger" size="sm" type="button" variant="outline" (click)="auth.logout()">
+          <svg cIcon class="me-1" name="cilAccountLogout"></svg>
+          Déconnexion
+        </button>
+      </div>
+    }
+
     <c-header-nav class="mx-0">
       <ng-container *ngTemplateOutlet="userDropdown" />
     </c-header-nav>

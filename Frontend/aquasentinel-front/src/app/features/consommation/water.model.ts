@@ -12,15 +12,23 @@ export interface Measurement {
   measuredAt: string;
   source: MeasureSource;
   status: MeasureStatus;
+  recordedBy?: number | null;
 }
 
-/** Corps de POST /api/measurements : le backend calcule la consommation et le statut. */
+/** Corps de POST et PUT /api/measurements : le backend calcule la consommation et le statut. */
 export interface MeasurementInput {
   buildingId: number;
   meterRef: string;
   indexM3: number;
   measuredAt: string;
   source: MeasureSource;
+  recordedBy?: number | null;
+}
+
+export interface LastIndex {
+  meterRef: string;
+  indexM3: number;
+  measuredAt: string;
 }
 
 export interface Correction {
@@ -79,3 +87,27 @@ export interface SilentMeter {
   verdict: string;
 }
 export interface SilentMeters { days: number; maintenanceDisponible: boolean; meters: SilentMeter[]; }
+
+/** A1, A2, A3 : événements RabbitMQ envoyés et reçus. */
+export interface SentEvent {
+  id: number;
+  routingKey: string;
+  payload: string;
+  status: 'PENDING' | 'SENT' | 'FAILED';
+  attempts: number;
+  createdAt: string;
+  sentAt: string | null;
+}
+export interface ReceivedEvent {
+  eventId: string;
+  eventType: string;
+  processedAt: string;
+}
+export interface RepairedLeak {
+  leakId: string;
+  buildingId: number;
+  lossM3Day: number;
+  startedAt: string;
+  resolvedAt: string;
+}
+export interface WaterEvents { sent: SentEvent[]; received: ReceivedEvent[]; repairedLeaks: RepairedLeak[]; }

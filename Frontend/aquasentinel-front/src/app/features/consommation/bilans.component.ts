@@ -17,6 +17,7 @@ type RowPanel = 'share' | 'delete';
   imports: [DatePipe, DecimalPipe, FormsModule, CardComponent, CardHeaderComponent,
             CardBodyComponent, TableDirective, BadgeComponent, ButtonDirective],
   template: `
+  @if (canWrite()) {
   <c-card class="mb-4">
     <c-card-header><strong>Calculer un bilan</strong></c-card-header>
     <c-card-body>
@@ -39,6 +40,7 @@ type RowPanel = 'share' | 'delete';
       @if (formError()) { <div class="alert alert-warning mt-3 mb-0" role="alert">{{ formError() }}</div> }
     </c-card-body>
   </c-card>
+  }
 
   <c-card class="mb-4">
     <c-card-header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
@@ -46,7 +48,11 @@ type RowPanel = 'share' | 'delete';
         <strong>Bilans</strong>
         <div class="small text-body-secondary">GET /api/summaries via la Gateway</div>
       </div>
-      <button cButton size="sm" color="info" (click)="load()">↻</button>
+      <div class="d-flex flex-wrap gap-2">
+        <input type="number" min="1" class="form-control form-control-sm" style="width: 8rem" placeholder="Bâtiment"
+               aria-label="Filtrer par bâtiment" id="b-filter" [ngModel]="building()" (ngModelChange)="building.set($event); load()" />
+        <button cButton size="sm" color="info" (click)="load()">↻</button>
+      </div>
     </c-card-header>
     <c-card-body>
       @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
@@ -76,7 +82,9 @@ type RowPanel = 'share' | 'delete';
                 <div class="d-flex flex-wrap gap-1">
                   <button cButton size="sm" color="primary" variant="outline"
                           (click)="open(s, 'share')" title="S2 : appelle Leak Detection">Part des fuites</button>
-                  <button cButton size="sm" color="danger" variant="outline" (click)="open(s, 'delete')">Supprimer</button>
+                  @if (canWrite()) {
+                    <button cButton size="sm" color="danger" variant="outline" (click)="open(s, 'delete')">Supprimer</button>
+                  }
                 </div>
               </td>
             </tr>
@@ -118,8 +126,10 @@ type RowPanel = 'share' | 'delete';
 })
 export class BilansComponent implements OnInit {
   private service = inject(WaterService);
+  canWrite = this.service.canWrite;
 
   summaries = signal<Summary[]>([]);
+  building = signal<number | null>(null);
   loading = signal(false);
   saving = signal(false);
   error = signal('');
@@ -144,7 +154,7 @@ export class BilansComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set('');
-    this.service.getSummaries().subscribe({
+    this.service.getSummaries(this.building()).subscribe({
       next: data => {
         this.summaries.set(data.sort((a, b) => b.periodStart.localeCompare(a.periodStart) || b.id - a.id));
         this.loading.set(false);

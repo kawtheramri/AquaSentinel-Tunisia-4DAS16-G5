@@ -2,6 +2,7 @@ import { ApplicationConfig, inject, provideAppInitializer } from '@angular/core'
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   provideRouter,
+  withComponentInputBinding,
   withEnabledBlockingInitialNavigation,
   withHashLocation,
   withInMemoryScrolling,
@@ -27,6 +28,7 @@ export const appConfig: ApplicationConfig = {
       withEnabledBlockingInitialNavigation(),
       withViewTransitions(),
       withHashLocation(),
+      withComponentInputBinding(),
     ),
     provideHttpClient(withInterceptors([authInterceptor])),
     provideAppInitializer(() => inject(KeycloakAuthService).init()),

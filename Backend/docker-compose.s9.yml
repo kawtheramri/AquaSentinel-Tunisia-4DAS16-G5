@@ -14,3 +14,7 @@ services:
     image: kawtherrrr/aquasentinel-front:2.0
   utilisateurs:
     image: kawtherrrr/service-utilisateurs:2.0
+  consommation-1:
+    image: yasminemaatougui/service-consommation:2.0
+  consommation-2:
+    image: yasminemaatougui/service-consommation:2.0

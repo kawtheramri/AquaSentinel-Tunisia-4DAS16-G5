@@ -66,6 +66,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui/**",
                                 "/swagger-ui.html", "/graphiql/**").permitAll()
+                        // ecriture reservee au gestionnaire et a l admin, lecture pour tout utilisateur connecte
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/**").authenticated()
+                        .requestMatchers("/api/measurements/**", "/api/summaries/**").hasAnyRole("ADMIN", "GESTIONNAIRE")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtAuthConverter())))
