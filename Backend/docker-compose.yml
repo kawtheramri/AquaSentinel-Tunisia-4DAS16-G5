@@ -243,6 +243,7 @@ services:
       RABBIT_HOST: rabbitmq
       EUREKA_URL: *eureka-url
       EUREKA_INSTANCE_HOSTNAME: fuites-1
+      EUREKA_INSTANCE_INSTANCEID: service-detection-fuites:8084
     volumes: ["fuites1_logs:/app/logs"]
     healthcheck: { <<: *healthcheck }
     depends_on:
@@ -258,6 +259,7 @@ services:
       <<: *fuites-env
       SERVER_PORT: "8094"
       EUREKA_INSTANCE_HOSTNAME: fuites-2
+      EUREKA_INSTANCE_INSTANCEID: service-detection-fuites:8094
     volumes: ["fuites2_logs:/app/logs"]
     healthcheck: { <<: *healthcheck }
     depends_on:
