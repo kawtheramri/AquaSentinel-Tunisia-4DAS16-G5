@@ -1,35 +1,418 @@
+# ============================================================
+# AQUASENTINEL - Compose global (S8)
+# Lancer  : docker compose -f docker-compose.s8.yml up -d
+# Etat    : docker compose -f docker-compose.s8.yml ps
+# Arreter : docker compose -f docker-compose.s8.yml down      (les donnees restent)
+# Ordre   : bases + RabbitMQ + Eureka 1 -> Eureka 2 + instances 1 -> instances 2 -> Gateway
+# ============================================================
+name: aquasentinel
+
+# ---------- Blocs reutilises ----------
+x-mysql: &mysql
+  image: mysql:8.0
+  # reglages pour consommer moins de memoire
+  command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=64M", "--max-connections=60"]
+  networks: [aquasentinel-net]
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+    interval: 10s
+    timeout: 5s
+    retries: 20
+    start_period: 40s
+
+x-service: &service
+  networks: [aquasentinel-net]
+  restart: unless-stopped
+  # un service eteint : reponse DNS rapide (la Gateway coupe a 5 s)
+  dns_opt: ["timeout:1", "attempts:1"]
+
+x-java: &java
+  TZ: Africa/Tunis
+  JAVA_OPTS: "-Xms64m -Xmx256m"
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+  GATEWAY_SECRET: aquasentinel-gateway-2026
+  # chaque instance s'enregistre dans Eureka avec le nom de son conteneur
+  EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+
+x-eureka-url: &eureka-url http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/
+
+x-healthcheck: &healthcheck
+  interval: 15s
+  timeout: 10s
+  retries: 12
+  start_period: 120s
+
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: aquasentinel-mysql
-    environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-    ports:
-      - "3307:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
 
-  postgres:
-    image: postgres:16
-    container_name: aquasentinel-postgres
-    environment:
-      POSTGRES_DB: water_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+  # ==========================================================
+  # 1. BASES DE DONNEES (une par microservice) + RABBITMQ
+  # ==========================================================
+  mysql-batiments:
+    <<: *mysql
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: building_db }
+    volumes: ["mysql_batiments_data:/var/lib/mysql"]
 
-  mongodb:
+  mysql-utilisateurs:
+    <<: *mysql
+    profiles: [utilisateurs]      # ligne a supprimer quand l'image de Manar sera publique
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: utilisateurs_db }
+    volumes: ["mysql_utilisateurs_data:/var/lib/mysql"]
+
+  mysql-interventions:
+    <<: *mysql
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: maintenance_db }
+    volumes: ["mysql_interventions_data:/var/lib/mysql"]
+
+  mysql-pieces:
+    <<: *mysql
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: parts_db }
+    volumes: ["mysql_pieces_data:/var/lib/mysql"]
+
+  mysql-facturation:
+    <<: *mysql
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: billing_db }
+    volumes: ["mysql_facturation_data:/var/lib/mysql"]
+
+  postgres-consommation:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: water_db, POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    volumes: ["postgres_consommation_data:/var/lib/postgresql/data"]
+    networks: [aquasentinel-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d water_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  mongo-fuites:
     image: mongo:7.0
-    container_name: aquasentinel-mongodb
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    ports: ["27018:27017"]        # pour MongoDB Compass
+    volumes: ["mongo_fuites_data:/data/db"]
+    networks: [aquasentinel-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: rabbitmq            # nom fixe : les files sont retrouvees dans le volume
+    ports: ["15672:15672"]        # interface web (guest / guest)
+    volumes: ["rabbitmq_data:/var/lib/rabbitmq"]
+    networks: [aquasentinel-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 15s
+      retries: 12
+      start_period: 40s
+
+  # ==========================================================
+  # 2. EUREKA (2 serveurs repliques)
+  # ==========================================================
+  eureka-1:
+    <<: *service
+    image: kawtherrrr/serveur-eureka:1.0
+    hostname: eureka-1
+    ports: ["8761:8761"]
+    environment:
+      <<: *java
+      SPRING_PROFILES_ACTIVE: peer1
+      SERVER_PORT: "8761"
+      EUREKA_HOSTNAME: eureka-1
+      EUREKA_PEER_URL: http://eureka-2:8762/eureka/
+    volumes: ["eureka1_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+
+  eureka-2:
+    <<: *service
+    image: kawtherrrr/serveur-eureka:1.0
+    hostname: eureka-2
+    ports: ["8762:8762"]
+    environment:
+      <<: *java
+      SPRING_PROFILES_ACTIVE: peer2
+      SERVER_PORT: "8762"
+      EUREKA_HOSTNAME: eureka-2
+      EUREKA_PEER_URL: http://eureka-1:8761/eureka/
+    volumes: ["eureka2_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      eureka-1: { condition: service_healthy }
+
+  # ==========================================================
+  # 3. MICROSERVICES (aucun port publie : tout passe par la Gateway)
+  #    L'instance 2 attend l'instance 1 (creation des tables, regles par defaut)
+  # ==========================================================
+
+  # ---------- Batiments (GraphQL) : round robin ----------
+  batiments-1:
+    <<: *service
+    image: kawtherrrr/service-batiments:1.0
+    environment: &batiments-env
+      <<: *java
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:mysql://mysql-batiments:3306/building_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: root
+      DB_PASSWORD: root
+      RABBIT_HOST: rabbitmq
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: batiments-1
+    volumes: ["batiments1_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      mysql-batiments: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  batiments-2:
+    <<: *service
+    image: kawtherrrr/service-batiments:1.0
+    environment:
+      <<: *batiments-env
+      SERVER_PORT: "8091"
+      EUREKA_INSTANCE_HOSTNAME: batiments-2
+    volumes: ["batiments2_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      batiments-1: { condition: service_healthy }
+
+  # ---------- Detection de fuites : random ----------
+  fuites-1:
+    <<: *service
+    image: kawtherrrr/service-detection-fuites:1.0
+    environment: &fuites-env
+      <<: *java
+      SERVER_PORT: "8084"
+      MONGO_URI: mongodb://mongo-fuites:27017/leak_db
+      RABBIT_HOST: rabbitmq
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: fuites-1
+    volumes: ["fuites1_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      mongo-fuites: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  fuites-2:
+    <<: *service
+    image: kawtherrrr/service-detection-fuites:1.0
+    environment:
+      <<: *fuites-env
+      SERVER_PORT: "8094"
+      EUREKA_INSTANCE_HOSTNAME: fuites-2
+    volumes: ["fuites2_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      fuites-1: { condition: service_healthy }
+
+  # ---------- Consommation : round robin ----------
+  consommation-1:
+    <<: *service
+    image: yasminemaatougui/service-consommation:1.0
+    environment: &consommation-env
+      <<: *java
+      SERVER_PORT: "8083"
+      DB_URL: jdbc:postgresql://postgres-consommation:5432/water_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      RABBIT_HOST: rabbitmq
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: consommation-1
+    volumes: ["consommation1_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      postgres-consommation: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  consommation-2:
+    <<: *service
+    image: yasminemaatougui/service-consommation:1.0
+    environment:
+      <<: *consommation-env
+      SERVER_PORT: "8093"
+      EUREKA_INSTANCE_HOSTNAME: consommation-2
+    volumes: ["consommation2_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      consommation-1: { condition: service_healthy }
+
+  # ---------- Pieces de rechange : pondere (3 pour 1) ----------
+  pieces-1:
+    <<: *service
+    image: balkiss123/service-pieces-rechange:1.0
+    environment: &pieces-env
+      <<: *java
+      SERVER_PORT: "8086"
+      DB_URL: jdbc:mysql://mysql-pieces:3306/parts_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      RABBIT_HOST: rabbitmq
+      APP_MESSAGING_ENABLED: "true"
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: pieces-1
+      EUREKA_INSTANCE_METADATAMAP_WEIGHT: "3"
+    volumes: ["pieces1_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      mysql-pieces: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  pieces-2:
+    <<: *service
+    image: balkiss123/service-pieces-rechange:1.0
+    environment:
+      <<: *pieces-env
+      SERVER_PORT: "8096"
+      EUREKA_INSTANCE_HOSTNAME: pieces-2
+      EUREKA_INSTANCE_METADATAMAP_WEIGHT: "1"
+    volumes: ["pieces2_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      pieces-1: { condition: service_healthy }
+
+  # ---------- Interventions : round robin (port fixe 8085) ----------
+  interventions-1:
+    <<: *service
+    image: bhiriloussaif/service-interventions:1.0
+    environment: &interventions-env
+      <<: *java
+      DB_URL: jdbc:mysql://mysql-interventions:3306/maintenance_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      RABBITMQ_HOST: rabbitmq
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: interventions-1
+      EUREKA_INSTANCE_INSTANCEID: service-interventions:interventions-1:8085
+      LOGGING_FILE_NAME: /var/tmp/interventions.log
+    volumes: ["interventions1_logs:/var/tmp"]
+    healthcheck: &interventions-health
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fs", "http://localhost:8085/actuator/health"]
+    depends_on:
+      mysql-interventions: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  interventions-2:
+    <<: *service
+    image: bhiriloussaif/service-interventions:1.0
+    environment:
+      <<: *interventions-env
+      EUREKA_INSTANCE_HOSTNAME: interventions-2
+      EUREKA_INSTANCE_INSTANCEID: service-interventions:interventions-2:8085
+    volumes: ["interventions2_logs:/var/tmp"]
+    healthcheck: { <<: *interventions-health }
+    depends_on:
+      interventions-1: { condition: service_healthy }
+
+  # ---------- Utilisateurs ----------
+  # Image pas encore publique sur Docker Hub : ce service est optionnel pour l'instant.
+  # Pour le lancer aussi (il sera construit depuis son dossier) :
+  #   docker compose -f docker-compose.s8.yml --profile utilisateurs up -d
+  utilisateurs:
+    <<: *service
+    profiles: [utilisateurs]      # ligne a supprimer quand l'image de Manar sera publique
+    image: manarfares/service-utilisateurs:1.0
+    build: ./service-utilisateurs
+    environment:
+      <<: *java
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:mysql://mysql-utilisateurs:3306/utilisateurs_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      RABBITMQ_HOST: rabbitmq
+      EUREKA_DEFAULT_ZONE: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: utilisateurs
+    volumes: ["utilisateurs_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      mysql-utilisateurs: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  # ---------- Facturation ----------
+  facturation:
+    <<: *service
+    image: khairicharrad/service-facturation:1.0
+    environment:
+      <<: *java
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-facturation:3306/billing_db?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka-1:8761/eureka/,http://eureka-2:8762/eureka/"}'
+      EUREKA_INSTANCE_HOSTNAME: facturation
+    volumes: ["facturation_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      mysql-facturation: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-1: { condition: service_healthy }
+
+  # ==========================================================
+  # 4. API GATEWAY (seule porte d'entree) : http://localhost:8090
+  # ==========================================================
+  gateway:
+    <<: *service
+    image: kawtherrrr/passerelle-api:1.0
+    ports: ["${GATEWAY_PORT:-8090}:8080"]
+    environment:
+      <<: *java
+      SERVER_PORT: "8080"
+      EUREKA_URL: *eureka-url
+      EUREKA_INSTANCE_HOSTNAME: gateway
+    volumes: ["gateway_logs:/app/logs"]
+    healthcheck: { <<: *healthcheck }
+    depends_on:
+      eureka-1: { condition: service_healthy }
+      eureka-2: { condition: service_healthy }
+
+  front:
+    <<: *service
+    image: kawtherrrr/aquasentinel-front:1.0
+    build: ../Frontend/aquasentinel-front
+    ports: ["${FRONT_PORT:-4300}:80"]
+    environment: { TZ: Africa/Tunis }
+    volumes: ["front_logs:/var/log/nginx"]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+networks:
+  aquasentinel-net:
 
 volumes:
-  mysql_data:
-  postgres_data:
-  mongo_data:
+  mysql_batiments_data:
+  mysql_utilisateurs_data:
+  mysql_interventions_data:
+  mysql_pieces_data:
+  mysql_facturation_data:
+  postgres_consommation_data:
+  mongo_fuites_data:
+  rabbitmq_data:
+  eureka1_logs:
+  eureka2_logs:
+  batiments1_logs:
+  batiments2_logs:
+  fuites1_logs:
+  fuites2_logs:
+  consommation1_logs:
+  consommation2_logs:
+  pieces1_logs:
+  pieces2_logs:
+  interventions1_logs:
+  interventions2_logs:
+  utilisateurs_logs:
+  facturation_logs:
+  gateway_logs:
+  front_logs:
