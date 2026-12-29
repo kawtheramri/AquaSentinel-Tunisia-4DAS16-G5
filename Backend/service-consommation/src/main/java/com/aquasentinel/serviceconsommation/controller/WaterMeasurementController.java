@@ -1,5 +1,7 @@
 package com.aquasentinel.serviceconsommation.controller;
 
+import com.aquasentinel.serviceconsommation.dto.CorrectionRequest;
+import com.aquasentinel.serviceconsommation.dto.MeasurementRequest;
 import com.aquasentinel.serviceconsommation.entity.MeasurementCorrection;
 import com.aquasentinel.serviceconsommation.entity.WaterMeasurement;
 import com.aquasentinel.serviceconsommation.service.SilentMeterService;
@@ -25,6 +27,7 @@ public class WaterMeasurementController {
     private final SilentMeterService silentMeterService;
 
     @Operation(summary = "Liste des releves (filtre par batiment possible)")
+    @ApiResponse(responseCode = "200", description = "Liste des releves")
     @GetMapping
     public List<WaterMeasurement> getAll(@RequestParam(required = false) Long buildingId) {
         return buildingId == null ? service.findAll() : service.findByBuilding(buildingId);
@@ -63,17 +66,23 @@ public class WaterMeasurementController {
     @ApiResponse(responseCode = "503", description = "Building indisponible")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public WaterMeasurement create(@Valid @RequestBody WaterMeasurement measurement) {
-        return service.create(measurement);
+    public WaterMeasurement create(@Valid @RequestBody MeasurementRequest request) {
+        return service.create(request.toEntity());
     }
 
     @Operation(summary = "Modifier un releve")
+    @ApiResponse(responseCode = "200", description = "Releve modifie")
+    @ApiResponse(responseCode = "400", description = "Donnees invalides ou index incoherent")
+    @ApiResponse(responseCode = "404", description = "Releve introuvable")
+    @ApiResponse(responseCode = "409", description = "Doublon")
     @PutMapping("/{id}")
-    public WaterMeasurement update(@PathVariable Long id, @Valid @RequestBody WaterMeasurement measurement) {
-        return service.update(id, measurement);
+    public WaterMeasurement update(@PathVariable Long id, @Valid @RequestBody MeasurementRequest request) {
+        return service.update(id, request.toEntity());
     }
 
     @Operation(summary = "Supprimer un releve")
+    @ApiResponse(responseCode = "204", description = "Releve supprime")
+    @ApiResponse(responseCode = "404", description = "Releve introuvable")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
@@ -82,13 +91,18 @@ public class WaterMeasurementController {
 
     // ----- corrections d'un relevé -----
     @Operation(summary = "Corriger un releve")
+    @ApiResponse(responseCode = "201", description = "Correction enregistree")
+    @ApiResponse(responseCode = "400", description = "Donnees invalides ou index incoherent")
+    @ApiResponse(responseCode = "404", description = "Releve introuvable")
     @PostMapping("/{id}/corrections")
     @ResponseStatus(HttpStatus.CREATED)
-    public MeasurementCorrection addCorrection(@PathVariable Long id, @Valid @RequestBody MeasurementCorrection correction) {
-        return service.addCorrection(id, correction);
+    public MeasurementCorrection addCorrection(@PathVariable Long id, @Valid @RequestBody CorrectionRequest request) {
+        return service.addCorrection(id, request.toEntity());
     }
 
     @Operation(summary = "Historique des corrections d'un releve")
+    @ApiResponse(responseCode = "200", description = "Corrections")
+    @ApiResponse(responseCode = "404", description = "Releve introuvable")
     @GetMapping("/{id}/corrections")
     public List<MeasurementCorrection> getCorrections(@PathVariable Long id) {
         return service.getCorrections(id);

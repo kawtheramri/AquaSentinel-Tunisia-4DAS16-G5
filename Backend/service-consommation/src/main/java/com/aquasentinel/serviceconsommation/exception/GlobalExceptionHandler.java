@@ -1,61 +1,59 @@
 package com.aquasentinel.serviceconsommation.exception;
 
-import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
+// erreurs au format Problem Details (application/problem+json)
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<Map<String, Object>> notFound(NotFoundException ex, HttpServletRequest req) {
-        return build(HttpStatus.NOT_FOUND, ex.getMessage(), req);
+    public ProblemDetail notFound(NotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<Map<String, Object>> conflict(ConflictException ex, HttpServletRequest req) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), req);
+    public ProblemDetail conflict(ConflictException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(UnprocessableException.class)
-    public ResponseEntity<Map<String, Object>> unprocessable(UnprocessableException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), req);
+    public ProblemDetail unprocessable(UnprocessableException ex) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
     }
 
     @ExceptionHandler(ServiceUnavailableException.class)
-    public ResponseEntity<Map<String, Object>> unavailable(ServiceUnavailableException ex, HttpServletRequest req) {
-        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), req);
+    public ProblemDetail unavailable(ServiceUnavailableException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> badRequest(IllegalArgumentException ex, HttpServletRequest req) {
-        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req);
+    public ProblemDetail badRequest(IllegalArgumentException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     // erreurs de @Valid (champ obligatoire manquant, valeur négative...)
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> validation(MethodArgumentNotValidException ex, HttpServletRequest req) {
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         String msg = ex.getBindingResult().getFieldErrors().stream()
                 .map(e -> e.getField() + " : " + e.getDefaultMessage())
                 .findFirst()
                 .orElse("Données invalides");
-        return build(HttpStatus.BAD_REQUEST, msg, req);
+        return ResponseEntity.badRequest().body(build(HttpStatus.BAD_REQUEST, msg));
     }
 
-    private ResponseEntity<Map<String, Object>> build(HttpStatus status, String msg, HttpServletRequest req) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", LocalDateTime.now().toString());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
-        body.put("message", msg);
-        body.put("path", req.getRequestURI());
-        return ResponseEntity.status(status).body(body);
+    private ProblemDetail build(HttpStatus status, String msg) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, msg);
+        problem.setProperty("message", msg);   // lu par le front
+        return problem;
     }
 }
