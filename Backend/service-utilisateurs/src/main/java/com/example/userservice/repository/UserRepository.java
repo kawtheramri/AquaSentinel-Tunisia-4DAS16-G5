@@ -11,4 +11,5 @@ public interface UserRepository extends JpaRepository<User,Long>{
  List<User> findActiveTechnicians();
  long countByStatus(UserStatus status);
  @Query("select count(u) from User u where u.role.name=:role") long countByRoleName(@Param("role") RoleName role);
+ @Query("select count(t) from TechnicianProfile t where t.availability=:availability and t.user.status=com.example.userservice.entity.UserStatus.ACTIVE") long countTechniciansByAvailability(@Param("availability") Availability availability);
 }

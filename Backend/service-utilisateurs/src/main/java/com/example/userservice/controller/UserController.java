@@ -4,7 +4,9 @@ import com.example.userservice.dto.Requests;
 import com.example.userservice.dto.Responses;
 import com.example.userservice.entity.RoleName;
 import com.example.userservice.entity.UserStatus;
+import com.example.userservice.exception.ApiException;
 import com.example.userservice.exception.GlobalExceptionHandler.ErrorBody;
+import com.example.userservice.monitoring.UserMetrics;
 import com.example.userservice.service.TechnicianService;
 import com.example.userservice.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,10 +32,12 @@ public class UserController {
 
     private final UserService users;
     private final TechnicianService technicians;
+    private final UserMetrics metrics;
 
-    public UserController(UserService users, TechnicianService technicians) {
+    public UserController(UserService users, TechnicianService technicians, UserMetrics metrics) {
         this.users = users;
         this.technicians = technicians;
+        this.metrics = metrics;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -48,7 +52,9 @@ public class UserController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Responses.UserView create(@Valid @RequestBody Requests.Register p) {
-        return Responses.user(users.register(p));
+        Responses.UserView created = Responses.user(users.register(p));
+        metrics.userRegistered(p.role());
+        return created;
     }
 
     @Operation(summary = "Lister les comptes (paginé)", description = "Filtres optionnels par rôle et par statut, tri du plus récent au plus ancien.")
@@ -143,7 +149,14 @@ public class UserController {
     })
     @PostMapping("/authenticate")
     public Responses.UserView authenticate(@Valid @RequestBody Requests.Credentials p, HttpServletRequest req) {
-        return Responses.user(users.authenticate(p, req.getRemoteAddr()));
+        try {
+            Responses.UserView user = Responses.user(users.authenticate(p, req.getRemoteAddr()));
+            metrics.loginAttempt(true);
+            return user;
+        } catch (ApiException e) {
+            metrics.loginAttempt(false);
+            throw e;
+        }
     }
 
     @Operation(summary = "Historique des tentatives de connexion (paginé)")

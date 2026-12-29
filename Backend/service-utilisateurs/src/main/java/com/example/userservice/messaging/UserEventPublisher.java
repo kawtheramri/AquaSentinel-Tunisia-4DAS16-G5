@@ -1,5 +1,6 @@
 package com.example.userservice.messaging;
 
+import com.example.userservice.monitoring.UserMetrics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,10 +23,12 @@ public class UserEventPublisher {
 
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
+    private final UserMetrics metrics;
 
-    public UserEventPublisher(RabbitTemplate rabbitTemplate, ObjectMapper objectMapper) {
+    public UserEventPublisher(RabbitTemplate rabbitTemplate, ObjectMapper objectMapper, UserMetrics metrics) {
         this.rabbitTemplate = rabbitTemplate;
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
     }
 
     // A1
@@ -51,6 +54,7 @@ public class UserEventPublisher {
             props.setMessageId(eventId);
             rabbitTemplate.send(UserRabbitConfig.EXCHANGE, routingKey,
                     new Message(objectMapper.writeValueAsBytes(payload), props));
+            metrics.eventPublished(routingKey);
         } catch (Exception e) {
             // La donnée est déjà enregistrée : on journalise sans faire échouer la requête HTTP.
             log.error("[EVENT] publication de {} impossible (eventId={})", routingKey, eventId, e);
