@@ -1,0 +1,93 @@
+# A placer dans Backend/service-facturation
+name: aquasentinel-facturation
+
+services:
+  mysql-facturation:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: billing_db
+    volumes:
+      - mysql_facturation_data:/var/lib/mysql
+    networks: [aquasentinel-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: rabbitmq
+    ports:
+      - "15673:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks: [aquasentinel-net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  eureka:
+    build: ../serveur-eureka
+    image: khairicharrad/serveur-eureka:1.0
+    hostname: eureka
+    environment:
+      SPRING_PROFILES_ACTIVE: peer1
+      SERVER_PORT: "8761"
+      EUREKA_HOSTNAME: eureka
+      EUREKA_PEER_URL: http://eureka:8761/eureka/
+    ports:
+      - "8761:8761"
+    volumes:
+      - eureka_logs:/app/logs
+    networks: [aquasentinel-net]
+
+  service-facturation:
+    build: .
+    image: khairicharrad/service-facturation:1.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-facturation:3306/billing_db?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_APPLICATION_JSON: '{"eureka.client.service-url.defaultZone":"http://eureka:8761/eureka"}'
+    volumes:
+      - facturation_logs:/app/logs
+    networks: [aquasentinel-net]
+    depends_on:
+      mysql-facturation:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+
+  gateway:
+    build: ../passerelle-api
+    image: khairicharrad/passerelle-api:1.0
+    environment:
+      SERVER_PORT: "8080"
+      EUREKA_URL: http://eureka:8761/eureka
+    ports:
+      - "9090:8080"
+    volumes:
+      - gateway_logs:/app/logs
+    networks: [aquasentinel-net]
+    depends_on:
+      service-facturation:
+        condition: service_healthy
+
+networks:
+  aquasentinel-net:
+
+volumes:
+  mysql_facturation_data:
+  rabbitmq_data:
+  eureka_logs:
+  facturation_logs:
+  gateway_logs:
