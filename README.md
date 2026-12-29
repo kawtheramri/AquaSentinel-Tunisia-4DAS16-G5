@@ -489,6 +489,19 @@ AquaSentinel-Tunisia-4DAS16-G5/
 ### Spring Boot Actuator
 Tous les microservices exposent au moins `health,info,metrics` (et `passerelle-api` expose `health,info,metrics,gateway,circuitbreakers`). Captures sauvegardées dans `Documentation/Captures/Actuator/`.
 
+### Monitoring Prometheus + Grafana (User Service)
+Le User Service expose `/actuator/prometheus` (Micrometer) : métriques HTTP, JVM et métriques métier
+(`aquasentinel_users`, `aquasentinel_technicians`, `aquasentinel_login_attempts_total`, `aquasentinel_events_published_total`…).
+
+```bash
+cd Backend
+docker compose -f docker-compose.yml -f docker-compose.s9.yml -f docker-compose.monitoring.yml up -d
+```
+
+- Prometheus : http://localhost:9090 (Status → Targets)
+- Grafana : http://localhost:3000 (admin / admin) → tableau de bord **AquaSentinel — User Service**, provisionné automatiquement
+- Détails : [`Backend/service-utilisateurs/README.md`](Backend/service-utilisateurs/README.md#8-monitoring-prometheus--grafana)
+
 ### Déploiement Docker Compose
 ![Déploiement Docker](Documentation/Diagrams/deployment-docker.png)
 
@@ -515,6 +528,7 @@ Tous les microservices exposent au moins `health,info,metrics` (et `passerelle-a
 | Keycloak (realm, JWT, rôles) dans la Gateway et les sept microservices | ✅ |
 | Création automatique d'une intervention après confirmation d'une fuite | ✅ |
 | CI/CD GitHub Actions (compilation, tests, images Docker) | ✅ |
+| Monitoring Prometheus + Grafana du User Service (`docker-compose.monitoring.yml`) | ✅ |
 | Config Server | ⏳ À faire |
 
 ---
