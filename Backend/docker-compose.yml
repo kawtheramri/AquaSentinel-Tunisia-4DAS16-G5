@@ -5,7 +5,7 @@
 # Arreter : docker compose down      (les donnees restent)
 # Ordre   : bases + RabbitMQ + Eureka 1 -> Eureka 2 + instances 1 -> instances 2 -> Gateway
 # ============================================================
-name: projet-web-distribue
+name: aquasentinel
 
 # ---------- Blocs reutilises ----------
 x-mysql: &mysql
