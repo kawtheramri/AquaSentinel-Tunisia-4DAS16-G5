@@ -1,0 +1,136 @@
+# Pipeline CI/CD d'AquaSentinel
+# CI : compile les services et lance les tests. CD : publie l'image de Fuites sur Docker Hub.
+name: CI/CD
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # lancement manuel depuis l'onglet Actions
+
+# Droits minimaux : le pipeline peut seulement lire le code
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "17" # même version que java.version dans tous les pom.xml
+
+jobs:
+  # ---------- 1. Compiler tous les projets, en parallèle ----------
+  compilation:
+    name: Compiler ${{ matrix.projet }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # si un projet échoue, les autres continuent
+      matrix:
+        projet:
+          - serveur-eureka
+          - passerelle-api
+          - service-batiments
+          - service-consommation
+          - service-detection-fuites
+          - service-facturation
+          - service-interventions
+          - service-pieces-rechange
+          - service-utilisateurs
+    defaults:
+      run:
+        working-directory: Backend/${{ matrix.projet }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Java et le cache Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: Backend/${{ matrix.projet }}/pom.xml
+
+      # "bash ./mvnw" car mvnw n'est pas marqué exécutable dans Git
+      - name: Compiler sans lancer les tests
+        run: bash ./mvnw -B -ntp -DskipTests package
+
+  # ---------- 2. Lancer les 17 tests de Fuites ----------
+  tests-fuites:
+    name: Tests de service-detection-fuites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Conteneurs temporaires, supprimés à la fin du job
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3.13
+        ports: ["5672:5672"]
+        # Prêt quand le port 5672 est ouvert
+        options: >-
+          --health-cmd "bash -c '</dev/tcp/127.0.0.1/5672'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    # Variables lues par application.properties
+    env:
+      MONGO_URI: mongodb://localhost:27017/leak_db
+      RABBIT_HOST: localhost
+      RABBIT_PORT: "5672"
+      EUREKA_CLIENT_ENABLED: "false" # pas d'Eureka pendant les tests
+    defaults:
+      run:
+        working-directory: Backend/service-detection-fuites
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Java et le cache Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: Backend/service-detection-fuites/pom.xml
+
+      - name: Lancer les tests
+        run: bash ./mvnw -B -ntp test
+
+  # ---------- 3. Publier l'image de Fuites ----------
+  docker-fuites:
+    name: Image Docker de Fuites
+    needs: [compilation, tests-fuites] # seulement si les deux jobs ont réussi
+    # push sur main ou lancement manuel, jamais une pull request
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Calculer le SHA court du commit
+        id: commit
+        run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Se connecter à Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Tags publiés : latest et le SHA court. Jamais 1.0, 2.0 ou 2.1.
+      - name: Construire et publier l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: Backend/service-detection-fuites
+          file: Backend/service-detection-fuites/Dockerfile
+          push: true
+          tags: |
+            kawtherrrr/service-detection-fuites:latest
+            kawtherrrr/service-detection-fuites:${{ steps.commit.outputs.sha }}

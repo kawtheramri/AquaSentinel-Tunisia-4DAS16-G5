@@ -4,6 +4,8 @@
 
 **Suivi de la consommation d'eau et détection des fuites dans les bâtiments**
 
+[![CI/CD](https://github.com/kawtheramri/AquaSentinel-Tunisia-4DAS16-G5/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/kawtheramri/AquaSentinel-Tunisia-4DAS16-G5/actions/workflows/ci-cd.yml)
+
 ![Classe](https://img.shields.io/badge/Classe-4DAS16-0B3C5D?style=flat-square)
 ![Groupe](https://img.shields.io/badge/Groupe-G5-1C9AA8?style=flat-square)
 ![Module](https://img.shields.io/badge/Module-AWD-7C3AED?style=flat-square)
