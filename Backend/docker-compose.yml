@@ -5,7 +5,7 @@
 # Arreter : docker compose -f docker-compose.s8.yml down      (les donnees restent)
 # Ordre   : bases + RabbitMQ + Eureka 1 -> Eureka 2 + instances 1 -> instances 2 -> Gateway
 # ============================================================
-name: aquasentinel
+name: projet-web-distribue
 
 # ---------- Blocs reutilises ----------
 x-mysql: &mysql
