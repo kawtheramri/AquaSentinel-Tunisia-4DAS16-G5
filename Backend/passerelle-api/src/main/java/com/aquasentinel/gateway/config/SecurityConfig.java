@@ -58,11 +58,23 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .cors(Customizer.withDefaults())
                 .authorizeExchange(ex -> ex
-                        .pathMatchers("/actuator/health", "/actuator/info", "/actuator/metrics", "/actuator/metrics/**", "/docs/**",
+                        .pathMatchers("/actuator/health", "/actuator/info", "/actuator/metrics", "/actuator/metrics/**",
+                                // Swagger : seule la description de l'API est publique
+                                "/docs/*/v3/api-docs", "/docs/*/v3/api-docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/graphiql/**", "/fallback/**").permitAll()
+                        // Le reste de /docs est interdit : sinon on contourne les roles
+                        .pathMatchers("/docs/**").denyAll()
                         // Fuites : seul ADMIN peut supprimer (403 pour les autres roles)
                         .pathMatchers(HttpMethod.DELETE, "/api/leaks/**", "/api/rules/**").hasRole("ADMIN")
+                        // Fuites : USER peut lire, mais pas creer ni modifier
+                        .pathMatchers(HttpMethod.POST, "/api/leaks/**").hasAnyRole("ADMIN", "GESTIONNAIRE", "TECHNICIEN")
+                        .pathMatchers(HttpMethod.PUT, "/api/leaks/**").hasAnyRole("ADMIN", "GESTIONNAIRE", "TECHNICIEN")
+                        .pathMatchers(HttpMethod.PATCH, "/api/leaks/**").hasAnyRole("ADMIN", "GESTIONNAIRE", "TECHNICIEN")
+                        // Regles : seul ADMIN peut creer ou modifier
+                        .pathMatchers(HttpMethod.POST, "/api/rules/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, "/api/rules/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH, "/api/rules/**").hasRole("ADMIN")
                         .pathMatchers("/api/users/**", "/api/roles/**").hasRole("ADMIN")
                         .pathMatchers("/api/maintenance-requests/**", "/api/parts/**",
                                 "/api/categories/**", "/api/reservations/**", "/api/suppliers/**")
