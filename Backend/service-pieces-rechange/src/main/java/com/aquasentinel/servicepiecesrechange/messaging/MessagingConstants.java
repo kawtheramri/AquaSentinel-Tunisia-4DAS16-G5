@@ -18,6 +18,7 @@ public final class MessagingConstants {
     public static final String RK_MAINTENANCE_STATUS_CHANGED = "maintenance.status.changed";
 
     // outbound
+    public static final String RK_PART_RESTOCKED = "part.restocked";
     public static final String RK_STOCK_RISK = "spareparts.stock.risk";
     public static final String RK_RESERVATIONS_RECONCILED = "spareparts.reservations.reconciled";
     public static final String RK_RESERVATION_EXPIRED = "spareparts.reservation.expired";

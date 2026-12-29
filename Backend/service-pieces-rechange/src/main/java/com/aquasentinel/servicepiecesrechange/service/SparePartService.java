@@ -2,11 +2,18 @@ package com.aquasentinel.servicepiecesrechange.service;
 
 import com.aquasentinel.servicepiecesrechange.exception.ConflictException;
 import com.aquasentinel.servicepiecesrechange.exception.NotFoundException;
+import com.aquasentinel.servicepiecesrechange.messaging.MessagingConstants;
+import com.aquasentinel.servicepiecesrechange.messaging.PartRestockedEvent;
 import com.aquasentinel.servicepiecesrechange.model.*;
 import com.aquasentinel.servicepiecesrechange.repository.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,10 +21,13 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SparePartService {
 
     private final SparePartRepository partRepo;
@@ -25,6 +35,10 @@ public class SparePartService {
     private final SupplierRepository supplierRepo;
     private final ReservationRepository reservationRepo;
     private final StockMovementRepository movementRepo;
+    private final Optional<RabbitTemplate> rabbitTemplate;
+
+    @Value("${app.messaging.enabled:false}")
+    private boolean messagingEnabled;
 
     public record SparePartInput(
             String reference,
@@ -132,11 +146,15 @@ public class SparePartService {
             throw new ConflictException("Le stock ne peut pas être inférieur à la quantité réservée (" + existing.getReservedQuantity() + ")");
         }
 
+        int previousQty = existing.getQuantityInStock() == null ? 0 : existing.getQuantityInStock();
         existing.setReference(newRef);
         existing.setName(input.name());
         existing.setDescription(input.description());
         existing.setUnit(input.unit() != null && !input.unit().isBlank() ? input.unit() : existing.getUnit());
         existing.setQuantityInStock(input.quantityInStock());
+        if (input.quantityInStock() > previousQty) {
+            existing.setLastRestockedAt(LocalDateTime.now());
+        }
         existing.setMinThreshold(input.minThreshold());
         existing.setMaxCapacity(input.maxCapacity());
         existing.setUnitPrice(input.unitPrice());
@@ -144,7 +162,11 @@ public class SparePartService {
         existing.setCategory(resolveCategory(input.categoryId()));
         existing.setSupplier(resolveSupplier(input.supplierId()));
         existing.refreshStatus();
-        return partRepo.save(existing);
+        SparePart saved = partRepo.save(existing);
+        if (saved.getQuantityInStock() > previousQty) {
+            publishPartRestocked(saved);
+        }
+        return saved;
     }
 
     @Transactional
@@ -183,6 +205,9 @@ public class SparePartService {
         MovementType type = delta > 0 ? MovementType.ENTRY : MovementType.EXIT;
         String ref = (movementReference != null && !movementReference.isBlank()) ? movementReference : "MANUAL-" + saved.getReference();
         recordMovement(saved, null, type, Math.abs(delta), ref);
+        if (delta > 0) {
+            publishPartRestocked(saved);
+        }
         return saved;
     }
 
@@ -403,5 +428,49 @@ public class SparePartService {
                 .movementDate(LocalDateTime.now())
                 .reference(reference)
                 .build());
+    }
+
+    private void publishPartRestocked(SparePart part) {
+        if (!messagingEnabled || rabbitTemplate.isEmpty()) {
+            log.info("[EVENT:{}] skipped (messagingEnabled={}, rabbitPresent={})",
+                    MessagingConstants.RK_PART_RESTOCKED, messagingEnabled, rabbitTemplate.isPresent());
+            return;
+        }
+        PartRestockedEvent event = new PartRestockedEvent(
+                UUID.randomUUID(),
+                part.getReference(),
+                part.getAvailableQuantity()
+        );
+        Runnable send = () -> {
+            try {
+                rabbitTemplate.get().convertAndSend(
+                        MessagingConstants.EXCHANGE,
+                        MessagingConstants.RK_PART_RESTOCKED,
+                        event,
+                        msg -> {
+                            // Remove __TypeId__ so service-interventions deserializes into its own event.PartRestocked
+                            msg.getMessageProperties().getHeaders().remove("__TypeId__");
+                            return msg;
+                        }
+                );
+                log.info("[EVENT:{}] publie: partReference={}, availableQuantity={}, eventId={}",
+                        MessagingConstants.RK_PART_RESTOCKED,
+                        event.partReference(),
+                        event.availableQuantity(),
+                        event.eventId());
+            } catch (Exception e) {
+                log.warn("Publication RabbitMQ echouee ({}): {}", MessagingConstants.RK_PART_RESTOCKED, e.getMessage());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
     }
 }
