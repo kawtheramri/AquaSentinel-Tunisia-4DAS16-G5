@@ -10,7 +10,7 @@ import { KeycloakAuthService } from './keycloak-auth.service';
     <c-card style="max-width: 26rem" class="w-100">
       <c-card-body class="text-center p-4">
         <h1 class="h3">💧 AquaSentinel</h1>
-        <p class="text-body-secondary">Connectez-vous pour accéder à l'application.</p>
+        <p class="text-body-secondary">Session expirée ou connexion échouée. Reconnectez-vous pour continuer.</p>
         <button cButton type="button" color="primary" class="w-100" (click)="auth.login(retour())">Se connecter</button>
       </c-card-body>
     </c-card>

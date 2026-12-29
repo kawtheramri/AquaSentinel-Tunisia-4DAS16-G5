@@ -24,8 +24,8 @@ const STORAGE_STATE = 'aqs_kc_pkce_state';
 
 /**
  * Service OAuth2 / OIDC PKCE (S256) pour Keycloak (sans dependance externe).
- * Non bloquant au demarrage : l'utilisateur se connecte explicitement via
- * le bouton du header (client public `aquasentinel-front`).
+ * Sans session, le guard ouvre directement la page de login Keycloak
+ * (client public `aquasentinel-front`).
  */
 @Injectable({ providedIn: 'root' })
 export class KeycloakAuthService {
@@ -36,6 +36,9 @@ export class KeycloakAuthService {
   readonly username = signal<string | null>(null);
   readonly roles = signal<string[]>([]);
   readonly authenticated = computed(() => this.accessToken() !== null);
+
+  /** Vrai si on revient de Keycloak sans avoir pu ouvrir la session. */
+  loginFailed = false;
 
   private refreshToken: string | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -56,6 +59,12 @@ export class KeycloakAuthService {
     const code = params.get('code');
     const state = params.get('state');
 
+    if (params.has('error')) {
+      this.loginFailed = true;
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+
     if (code) {
       const expectedState = sessionStorage.getItem(STORAGE_STATE);
       const verifier = sessionStorage.getItem(STORAGE_VERIFIER);
@@ -71,6 +80,7 @@ export class KeycloakAuthService {
       if (verifier && (!expectedState || expectedState === state)) {
         await this.exchangeCodeForToken(code, verifier);
       }
+      this.loginFailed = !this.authenticated();
       return;
     }
 
